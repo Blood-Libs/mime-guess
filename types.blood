@@ -1,0 +1,439 @@
+/// Core types and zero-allocation iterators for `mime_guess`
+/// (`mime_guess 2.0.5` semantic parity).
+namespace mime_guess
+
+// ---------------------------------------------------------------------------
+// Standard Fallback Constants
+// ---------------------------------------------------------------------------
+
+/// Default binary fallback MIME type (`application/octet-stream`).
+pub const APPLICATION_OCTET_STREAM: str = "application/octet-stream"
+
+/// Default plain-text fallback MIME type (`text/plain`).
+pub const TEXT_PLAIN: str = "text/plain"
+
+// ---------------------------------------------------------------------------
+// MimeGuess (Zero-Allocation 2-Byte Handle)
+// ---------------------------------------------------------------------------
+
+/// A "guess" of one or more MIME / media-type strings associated with a file
+/// extension or path.
+///
+/// The first media type in a non-empty guess is the canonical / most prevalent
+/// IETF RFC registration, matching `mime_guess 2.0.5` priority ordering.
+/// All lookups and iterations allocate zero heap memory.
+@derive(Copy, Eq, Hash)
+pub struct MimeGuess {
+    priv packed: u16,
+}
+
+/// Construct an empty [[MimeGuess]] (zero matching media types).
+@inline(always)
+pub fn MimeGuess.empty() -> MimeGuess {
+    MimeGuess { packed: EMPTY_U16 }
+}
+
+/// Guess the MIME type(s) for a file extension (ASCII case-insensitive).
+///
+/// Strips nothing from `ext`; returns an empty guess if `ext` is empty or unknown.
+@inline(always)
+pub fn MimeGuess.from_ext(ext: str) -> MimeGuess {
+    from_ext_bytes(ext)
+}
+
+/// Guess the MIME type(s) for a raw byte-slice file extension (ASCII case-insensitive).
+@inline(always)
+pub fn MimeGuess.from_ext_bytes(ext: [u8]) -> MimeGuess {
+    from_ext_bytes(ext)
+}
+
+/// Guess the MIME type(s) for `path` by inspecting its final path component's
+/// extension (no filesystem access).
+@inline(always)
+pub fn MimeGuess.from_path(path: str) -> MimeGuess {
+    from_path_bytes(path)
+}
+
+/// Guess the MIME type(s) for a raw byte-slice `path` by inspecting its final
+/// path component's extension (no filesystem access).
+@inline(always)
+pub fn MimeGuess.from_path_bytes(path: [u8]) -> MimeGuess {
+    from_path_bytes(path)
+}
+
+/// Returns `true` if the guess contains no known MIME type mappings.
+@inline(always)
+pub fn MimeGuess.is_empty(g: MimeGuess) -> bool {
+    g.packed == EMPTY_U16
+}
+
+/// Returns the number of MIME types in this guess (`0`, `1`, `2`, or `3`).
+@inline(always)
+pub fn MimeGuess.len(g: MimeGuess) -> u64 {
+    if g.packed == EMPTY_U16 {
+        0u64
+    } else if g.packed < MULTI_BASE {
+        1u64
+    } else {
+        let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+        (MULTI_STARTS[mi + 1u64] - MULTI_STARTS[mi]).to_u64()
+    }
+}
+
+/// Alias for [[MimeGuess.len]], matching upstream `MimeGuess::count()`.
+@inline(always)
+pub fn MimeGuess.count(g: MimeGuess) -> u64 {
+    g.len()
+}
+
+/// Return the MIME string at zero-based index `idx`, or `.None` if out of bounds.
+@inline(always)
+pub fn MimeGuess.get(g: MimeGuess, idx: u64) -> Option<view str> {
+    if g.packed == EMPTY_U16 {
+        return .None
+    }
+    if g.packed < MULTI_BASE {
+        if idx == 0u64 {
+            return .Some(mime_str_unchecked(g.packed.to_u64()))
+        }
+        return .None
+    }
+    let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+    let start: u64 = MULTI_STARTS[mi].to_u64()
+    let end: u64 = MULTI_STARTS[mi + 1u64].to_u64()
+    if idx < end - start {
+        .Some(mime_str_unchecked(MULTI_MIMES[start + idx].to_u64()))
+    } else {
+        .None
+    }
+}
+
+/// Return the first (highest-priority) raw MIME type string, or `.None` if empty.
+@inline(always)
+pub fn MimeGuess.first_raw(g: MimeGuess) -> Option<view str> {
+    if g.packed == EMPTY_U16 {
+        return .None
+    }
+    if g.packed < MULTI_BASE {
+        return .Some(mime_str_unchecked(g.packed.to_u64()))
+    }
+    let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+    let start: u64 = MULTI_STARTS[mi].to_u64()
+    .Some(mime_str_unchecked(MULTI_MIMES[start].to_u64()))
+}
+
+/// Return the first MIME type string, or `"application/octet-stream"` if empty.
+@inline(always)
+pub fn MimeGuess.first_or_octet_stream(g: MimeGuess) -> view str {
+    let mid: u64 = if g.packed == EMPTY_U16 {
+        MIME_ID_OCTET_STREAM
+    } else if g.packed < MULTI_BASE {
+        g.packed.to_u64()
+    } else {
+        let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+        let start: u64 = MULTI_STARTS[mi].to_u64()
+        MULTI_MIMES[start].to_u64()
+    }
+    mime_str_unchecked(mid)
+}
+
+/// Return the first MIME type string, or `"text/plain"` if empty.
+@inline(always)
+pub fn MimeGuess.first_or_text_plain(g: MimeGuess) -> view str {
+    let mid: u64 = if g.packed == EMPTY_U16 {
+        MIME_ID_TEXT_PLAIN
+    } else if g.packed < MULTI_BASE {
+        g.packed.to_u64()
+    } else {
+        let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+        let start: u64 = MULTI_STARTS[mi].to_u64()
+        MULTI_MIMES[start].to_u64()
+    }
+    mime_str_unchecked(mid)
+}
+
+/// Return the first MIME type string, or `fallback` if empty.
+@inline(always)
+pub fn MimeGuess.first_or(g: MimeGuess, fallback: str) -> view str from { fallback } {
+    if g.packed == EMPTY_U16 {
+        fallback
+    } else if g.packed < MULTI_BASE {
+        mime_str_unchecked(g.packed.to_u64())
+    } else {
+        let mi: u64 = (g.packed - MULTI_BASE).to_u64()
+        let start: u64 = MULTI_STARTS[mi].to_u64()
+        mime_str_unchecked(MULTI_MIMES[start].to_u64())
+    }
+}
+
+/// Create a zero-allocation double-ended iterator over all MIME type strings
+/// in this guess in priority order.
+@inline(always)
+pub fn MimeGuess.iter_raw(g: MimeGuess) -> IterRaw {
+    IterRaw {
+        guess: g,
+        front: 0u16,
+        back: g.len().to_u16(),
+    }
+}
+
+impl std.Show for MimeGuess {
+    fn show(x: Self, mut s: str) {
+        s.push("MimeGuess([")
+        let n: u64 = x.len()
+        let i: u64 = 0u64
+        while i < n {
+            if i > 0u64 {
+                s.push(", ")
+            }
+            if x.get(i) is .Some(m) {
+                s.push("\"")
+                s.push(m)
+                s.push("\"")
+            }
+            i += 1u64
+        }
+        s.push("])")
+    }
+}
+
+// ---------------------------------------------------------------------------
+// IterRaw (Zero-Allocation Double-Ended Exact-Size Iterator)
+// ---------------------------------------------------------------------------
+
+/// Zero-allocation double-ended iterator over the raw media-type strings of a [[MimeGuess]].
+@derive(Copy, Eq, Show)
+pub struct IterRaw {
+    priv guess: MimeGuess,
+    priv front: u16,
+    priv back: u16,
+}
+
+/// Return the next MIME string from the front, advancing the iterator.
+@inline(always)
+pub fn IterRaw.next(mut it: IterRaw) -> Option<view str> {
+    if it.front >= it.back {
+        return .None
+    }
+    let idx: u64 = it.front.to_u64()
+    it.front = it.front + 1u16
+    it.guess.get(idx)
+}
+
+/// Return the next MIME string from the back, shrinking the iterator.
+@inline(always)
+pub fn IterRaw.next_back(mut it: IterRaw) -> Option<view str> {
+    if it.front >= it.back {
+        return .None
+    }
+    it.back = it.back - 1u16
+    it.guess.get(it.back.to_u64())
+}
+
+/// Remaining number of MIME strings in the iterator.
+@inline(always)
+pub fn IterRaw.len(it: IterRaw) -> u64 {
+    if it.back >= it.front {
+        (it.back - it.front).to_u64()
+    } else {
+        0u64
+    }
+}
+
+/// Returns `true` if no elements remain.
+@inline(always)
+pub fn IterRaw.is_empty(it: IterRaw) -> bool {
+    it.front >= it.back
+}
+
+// ---------------------------------------------------------------------------
+// Extensions & ExtensionsIter (Zero-Allocation Reverse Mapping Slice)
+// ---------------------------------------------------------------------------
+
+/// Zero-allocation slice handle representing the static list of file extensions
+/// returned by a reverse MIME lookup (`get_extensions`, `get_mime_extensions`,
+/// `get_mime_extensions_str`).
+///
+/// Extensions are stored in the exact deterministic order produced by `mime_guess 2.0.5`
+/// (`build.rs`: sorted by top-level type, then subtype, then extension).
+@derive(Copy)
+pub struct Extensions {
+    priv start: u16,
+    priv end: u16,
+}
+
+/// Construct an empty [[Extensions]] slice.
+@inline(always)
+pub fn Extensions.empty() -> Extensions {
+    Extensions { start: 0u16, end: 0u16 }
+}
+
+/// Number of extension entries in this reverse mapping slice.
+@inline(always)
+pub fn Extensions.len(exts: Extensions) -> u64 {
+    if exts.end >= exts.start {
+        (exts.end - exts.start).to_u64()
+    } else {
+        0u64
+    }
+}
+
+/// Returns `true` if the extension list is empty.
+@inline(always)
+pub fn Extensions.is_empty(exts: Extensions) -> bool {
+    exts.start >= exts.end
+}
+
+/// Return the extension at zero-based index `idx`, or `.None` if out of bounds.
+@inline(always)
+pub fn Extensions.get(exts: Extensions, idx: u64) -> Option<view str> {
+    let n: u64 = exts.len()
+    if idx >= n {
+        return .None
+    }
+    let ext_id: u64 = rev_ext_id_unchecked(exts.start.to_u64() + idx)
+    .Some(ext_str_unchecked(ext_id))
+}
+
+/// Return the first extension in the list, or `.None` if empty.
+@inline(always)
+pub fn Extensions.first(exts: Extensions) -> Option<view str> {
+    exts.get(0u64)
+}
+
+/// Create a zero-allocation double-ended iterator over all extensions in this slice.
+@inline(always)
+pub fn Extensions.iter(exts: Extensions) -> ExtensionsIter {
+    ExtensionsIter { cur: exts.start, end: exts.end }
+}
+
+/// Returns `true` if `ext` appears in this extension list (ASCII case-insensitive).
+pub fn Extensions.contains(exts: Extensions, ext: str) -> bool {
+    let target_id: u64 = lookup_ext_id(ext)
+    if target_id == NOT_FOUND_ID {
+        return false
+    }
+    let i: u64 = exts.start.to_u64()
+    let hi: u64 = exts.end.to_u64()
+    while i < hi {
+        if rev_ext_id_unchecked(i) == target_id {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Materialize all extensions into an owned `Vec<str>`.
+pub fn Extensions.to_vec(exts: Extensions) -> Vec<str> {
+    let n: u64 = exts.len()
+    let out: Vec<str> = Vec.with_capacity(n)
+    let i: u64 = exts.start.to_u64()
+    let hi: u64 = exts.end.to_u64()
+    while i < hi {
+        out.push(ext_str_unchecked(rev_ext_id_unchecked(i)).to_owned())
+        i += 1u64
+    }
+    out
+}
+
+impl std.Eq for Extensions {
+    fn eq(a: Self, b: Self) -> bool {
+        if a.start == b.start && a.end == b.end {
+            return true
+        }
+        let na: u64 = a.len()
+        if na != b.len() {
+            return false
+        }
+        let sa: u64 = a.start.to_u64()
+        let sb: u64 = b.start.to_u64()
+        let i: u64 = 0u64
+        while i < na {
+            if rev_ext_id_unchecked(sa + i) != rev_ext_id_unchecked(sb + i) {
+                return false
+            }
+            i += 1u64
+        }
+        true
+    }
+}
+
+impl std.Hash for Extensions {
+    @overflow(wrap)
+    fn hash(v: Self) -> u64 {
+        let n: u64 = v.len()
+        let h: u64 = (std.hash.FNV_BASIS ^ n) * std.hash.FNV_PRIME
+        let i: u64 = v.start.to_u64()
+        let hi: u64 = v.end.to_u64()
+        while i < hi {
+            h = (h ^ rev_ext_id_unchecked(i)) * std.hash.FNV_PRIME
+            i += 1u64
+        }
+        h
+    }
+}
+
+impl std.Show for Extensions {
+    fn show(x: Self, mut s: str) {
+        s.push("Extensions([")
+        let n: u64 = x.len()
+        let i: u64 = 0u64
+        while i < n {
+            if i > 0u64 {
+                s.push(", ")
+            }
+            if x.get(i) is .Some(e) {
+                s.push("\"")
+                s.push(e)
+                s.push("\"")
+            }
+            i += 1u64
+        }
+        s.push("])")
+    }
+}
+
+/// Zero-allocation double-ended iterator over an [[Extensions]] slice.
+@derive(Copy, Eq, Show)
+pub struct ExtensionsIter {
+    priv cur: u16,
+    priv end: u16,
+}
+
+/// Return the next extension from the front, advancing the iterator.
+@inline(always)
+pub fn ExtensionsIter.next(mut it: ExtensionsIter) -> Option<view str> {
+    if it.cur >= it.end {
+        return .None
+    }
+    let idx: u64 = it.cur.to_u64()
+    it.cur = it.cur + 1u16
+    .Some(ext_str_unchecked(rev_ext_id_unchecked(idx)))
+}
+
+/// Return the next extension from the back, shrinking the iterator.
+@inline(always)
+pub fn ExtensionsIter.next_back(mut it: ExtensionsIter) -> Option<view str> {
+    if it.cur >= it.end {
+        return .None
+    }
+    it.end = it.end - 1u16
+    .Some(ext_str_unchecked(rev_ext_id_unchecked(it.end.to_u64())))
+}
+
+/// Remaining number of extensions in the iterator.
+@inline(always)
+pub fn ExtensionsIter.len(it: ExtensionsIter) -> u64 {
+    if it.end >= it.cur {
+        (it.end - it.cur).to_u64()
+    } else {
+        0u64
+    }
+}
+
+/// Returns `true` if no elements remain.
+@inline(always)
+pub fn ExtensionsIter.is_empty(it: ExtensionsIter) -> bool {
+    it.cur >= it.end
+}

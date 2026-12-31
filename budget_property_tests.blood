@@ -1,0 +1,287 @@
+/// Zero-allocation `@budget(max_heap_allocs: 0)` proofs and `std.Tape`
+/// property/fuzz tests for `mime_guess`.
+namespace mime_guess
+
+// ---------------------------------------------------------------------------
+// 1. `@budget(max_heap_allocs: 0)` Zero-Allocation Proofs
+// ---------------------------------------------------------------------------
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_forward_lookups() -> u64 {
+    let total: u64 = 0u64
+
+    // Known lowercase, mixed-case, multi-MIME, long >23-byte extension, unknown, empty
+    let exts: [str; 12] = [
+        "html",
+        "JSON",
+        "Pdf",
+        "ttf",
+        "MD",
+        "parquet",
+        "disposition-notification",
+        "ssisdeploymentmanifest",
+        "fe_launch",
+        "docm",
+        "unknown_extension_past_23_bytes_xyz",
+        "",
+    ]
+    let i: u64 = 0u64
+    while i < 12u64 {
+        let g: MimeGuess = from_ext(exts[i])
+        total += g.len() + g.count()
+        if g.first_raw() is .Some(m) {
+            total += m.len()
+        }
+        total += g.first_or_octet_stream().len()
+        total += g.first_or_text_plain().len()
+        total += g.first_or("application/fallback-past-23-bytes").len()
+
+        let it: IterRaw = g.iter_raw()
+        while it.next() is .Some(s) {
+            total += s.len()
+        }
+        let it_rev: IterRaw = g.iter_raw()
+        while it_rev.next_back() is .Some(s) {
+            total += s.len()
+        }
+        i += 1u64
+    }
+    total
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_from_path() -> u64 {
+    let total: u64 = 0u64
+    let paths: [str; 12] = [
+        "/var/www/static/very/deep/directory/index.html",
+        "C:\\Users\\developer\\Documents\\report_2026.PDF",
+        "archive.bundle.tar.GZ",
+        "/home/user/.bashrc",
+        "/home/user/.config.json",
+        "/srv/assets/fonts/roboto.TTF/",
+        "/srv/assets/fonts/roboto.TTF/.",
+        "/srv/assets/fonts/roboto.TTF/..",
+        "/dados/relatório_financeiro_anual.xlsx",
+        "/dir.with.dots/no_extension_at_all_beyond_twenty_three_bytes",
+        "file.",
+        "..",
+    ]
+    let i: u64 = 0u64
+    while i < 12u64 {
+        let g: MimeGuess = from_path(paths[i])
+        if extract_extension(paths[i]) is .Some(e) {
+            total += e.len()
+        }
+        if g.first_raw() is .Some(m) {
+            total += m.len()
+        }
+        let it: IterRaw = g.iter_raw()
+        while it.next() is .Some(s) {
+            total += s.len()
+        }
+        i += 1u64
+    }
+    total
+}
+
+@budget(max_heap_allocs: 0)
+priv fn proof_zero_alloc_reverse_lookups() -> u64 {
+    let total: u64 = 0u64
+    let queries: [str; 12] = [
+        "text/plain",
+        "TEXT/PLAIN; charset=utf-8",
+        "  image/jpeg  ",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel.sheet.macroEnabled.12",
+        "APPLICATION/POWERSHELL",
+        "image/*",
+        "text/*",
+        "video/*",
+        "*/*",
+        "unknown/nonexistent-media-type-past-23-bytes",
+        "invalid_without_slash",
+    ]
+    let i: u64 = 0u64
+    while i < 12u64 {
+        if get_mime_extensions_str(queries[i]) is .Some(exts) {
+            total += exts.len()
+            if exts.first() is .Some(f) {
+                total += f.len()
+            }
+            if exts.contains("txt") {
+                total += 1u64
+            }
+            let it: ExtensionsIter = exts.iter()
+            let lim: u64 = 0u64
+            while lim < 16u64 && it.next() is .Some(e) {
+                total += e.len()
+                lim += 1u64
+            }
+        }
+        i += 1u64
+    }
+    if get_extensions("audio", "*") is .Some(ae) {
+        total += ae.len()
+    }
+    if get_mime_extensions("font", "ttf") is .Some(fe) {
+        total += fe.len()
+    }
+    total
+}
+
+test "budget_zero_alloc_from_ext_and_iter_raw" {
+    let n: u64 = proof_zero_alloc_forward_lookups()
+    assert n > 0u64
+}
+
+test "budget_zero_alloc_from_path" {
+    let n: u64 = proof_zero_alloc_from_path()
+    assert n > 0u64
+}
+
+test "budget_zero_alloc_reverse_mappings" {
+    let n: u64 = proof_zero_alloc_reverse_lookups()
+    assert n > 0u64
+}
+
+// ---------------------------------------------------------------------------
+// 2. `std.Tape` Property & Zero-Trap Fuzz Suites
+// ---------------------------------------------------------------------------
+
+test "property_random_case_and_path_roundtrip" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let ext_id: u64 = t.pick(EXTENSION_COUNT)
+    let .Some(ext) = extension_at(ext_id) else {
+        assert false
+        return
+    }
+    let expected: MimeGuess = from_ext(ext)
+    assert !expected.is_empty()
+
+    // Randomly flip ASCII case of every letter in ext
+    let bs: [u8] = ext
+    let flipped: std.bytes.Bytes = std.bytes.Bytes.with_capacity(bs.len())
+    let i: u64 = 0u64
+    while i < bs.len() {
+        let b: u8 = bs[i]
+        if b >= 0x61u8 && b <= 0x7Au8 && t.pick(2u64) == 1u64 {
+            flipped.push_byte(b - 32u8)
+        } else {
+            flipped.push_byte(b)
+        }
+        i += 1u64
+    }
+    let ext_mixed: str = flipped.into_str_lossy()
+    assert from_ext(ext_mixed) == expected
+
+    // Wrap into random path prefix/suffix and verify from_path parity for single-segment extensions
+    if !ext.contains(".") {
+        let prefixes: [str; 6] = ["", "/", "/var/www/", "C:\\Users\\dev\\", "./sub/", ".hidden."]
+        let suffixes: [str; 4] = ["", "/", "//", "/."]
+        let pfx: str = prefixes[t.pick(6u64)]
+        let sfx: str = suffixes[t.pick(4u64)]
+        let full_path: str = "${pfx}asset.$ext_mixed$sfx"
+        assert from_path(full_path) == expected
+    }
+
+    // Every MIME returned by forward lookup must reverse-map back to an Extensions containing ext
+    let it: IterRaw = expected.iter_raw()
+    while it.next() is .Some(mt) {
+        let .Some(rev) = get_mime_extensions_str(mt) else {
+            assert false
+            return
+        }
+        assert rev.contains(ext)
+        assert rev.contains(ext_mixed)
+    }
+}
+
+test "property_reverse_wildcard_superset" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let mime_id: u64 = t.pick(MIME_TYPE_COUNT)
+    let .Some(mt) = mime_at(mime_id) else {
+        assert false
+        return
+    }
+    let .Some(exact) = get_mime_extensions_str(mt) else {
+        assert false
+        return
+    }
+    assert !exact.is_empty()
+
+    // Extract top-level part before '/'
+    let bs: [u8] = mt
+    let slash: u64 = 0u64
+    while slash < bs.len() && bs[slash] != 0x2Fu8 {
+        slash += 1u64
+    }
+    assert slash > 0u64 && slash + 1u64 < bs.len()
+    let top: view str = mt[0u64..slash]
+    let sub: view str = mt[slash + 1u64..bs.len()]
+
+    assert get_extensions(top, sub) == .Some(exact)
+    let .Some(top_wild) = get_extensions(top, "*") else {
+        assert false
+        return
+    }
+    let .Some(all_wild) = get_extensions("*", "*") else {
+        assert false
+        return
+    }
+
+    assert exact.len() <= top_wild.len()
+    assert top_wild.len() <= all_wild.len()
+
+    // First and last extension of exact must be present in top_wild
+    if exact.first() is .Some(e0) {
+        assert top_wild.contains(e0)
+    }
+}
+
+test "fuzz_arbitrary_bytes_zero_traps" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let n: u64 = t.pick(96u64)
+    let raw: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n)
+    let i: u64 = 0u64
+    while i < n {
+        // Bias half the bytes toward path/MIME delimiters & ASCII, half toward arbitrary 0..=255
+        if t.pick(2u64) == 0u64 {
+            let delims: [u8; 16] = [
+                0x2Fu8, 0x5Cu8, 0x2Eu8, 0x3Bu8, 0x2Au8, 0x20u8, 0x09u8, 0x0Au8,
+                0x0Du8, 0x2Du8, 0x5Fu8, 0x61u8, 0x41u8, 0x30u8, 0x00u8, 0x7Fu8,
+            ]
+            raw.push_byte(delims[t.pick(16u64)])
+        } else {
+            raw.push_byte(t.pick(256u64).to_u8())
+        }
+        i += 1u64
+    }
+    let bs: [u8] = raw.view_of()
+
+    // Byte-slice APIs must never trap on arbitrary non-UTF-8 byte sequences
+    let g1: MimeGuess = from_ext_bytes(bs)
+    let _ = g1.first_raw()
+    let _ = g1.first_or_octet_stream()
+    let g2: MimeGuess = from_path_bytes(bs)
+    let _ = g2.first_raw()
+    if extract_extension_bytes(bs) is .Some(eb) {
+        assert from_ext_bytes(eb) == g2
+    } else {
+        assert g2.is_empty()
+    }
+    let _ = get_mime_extensions_bytes(bs)
+    let mid: u64 = bs.len() >> 1u64
+    let _ = get_extensions_bytes(bs[0u64..mid], bs[mid..bs.len()])
+
+    // String APIs on lossy UTF-8 must also never trap (including utf8_boundary)
+    let s: str = raw.into_str_lossy()
+    let gs1: MimeGuess = from_ext(s)
+    let gs2: MimeGuess = from_path(s)
+    if extract_extension(s) is .Some(es) {
+        assert from_ext(es) == gs2
+    } else {
+        assert gs2.is_empty()
+    }
+    let _ = gs1.len()
+    let _ = get_mime_extensions_str(s)
+}

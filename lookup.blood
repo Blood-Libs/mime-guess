@@ -1,0 +1,299 @@
+/// Forward extension/path lookup and reverse MIME-to-extension lookup APIs
+/// with 100% semantic parity against `mime_guess 2.0.5`.
+namespace mime_guess
+
+// ---------------------------------------------------------------------------
+// Path Extension Extraction (Rust `Path::extension()` Semantics + `/` & `\`)
+// ---------------------------------------------------------------------------
+
+@inline(always)
+priv fn is_path_sep(b: u8) -> bool {
+    b == 0x2Fu8 || b == 0x5Cu8 // '/' or '\\'
+}
+
+@inline(always)
+priv fn is_ascii_ws(b: u8) -> bool {
+    b == 0x20u8 || (b >= 0x09u8 && b <= 0x0Du8)
+}
+
+/// Strip trailing path separators (`/` and `\`) and trailing standalone `.`
+/// components, returning the exclusive end index of the final path component.
+@inline(always)
+priv fn strip_trailing_seps_and_dots(path: [u8]) -> u64 {
+    let end: u64 = path.len()
+    while end > 0u64 {
+        let last: u8 = path[end - 1u64]
+        if is_path_sep(last) {
+            end -= 1u64
+        } else if last == 0x2Eu8 {
+            if end == 1u64 {
+                return 0u64
+            }
+            if is_path_sep(path[end - 2u64]) {
+                end -= 2u64
+            } else {
+                break
+            }
+        } else {
+            break
+        }
+    }
+    end
+}
+
+/// Extract the file extension byte slice after the last `.` in the final path
+/// component, matching Rust `std::path::Path::extension()` semantics across
+/// both `/` and `\` path separators:
+/// - Leading-dot dotfiles with no other `.` (e.g. `.bashrc`, `/home/u/.bashrc`) return `.None`.
+/// - Dotfiles with an extension (e.g. `.config.json`, `..bashrc`) return `.Some("json")` / `.Some("bashrc")`.
+/// - Trailing separators and trailing `/.` components are stripped (`foo/bar.txt/` -> `.Some("txt")`).
+/// - Parent directory references (`..`, `foo/bar.txt/..`) return `.None`.
+/// - Multi-dot names return only the final extension (`archive.tar.gz` -> `.Some("gz")`).
+/// - Trailing dots return `.Some("")` (`file.` -> `.Some("")`, matching Rust `Path::extension()`).
+pub fn extract_extension_bytes(path: [u8]) -> Option<[u8]> from { path } {
+    let end: u64 = strip_trailing_seps_and_dots(path)
+    if end == 0u64 {
+        return .None
+    }
+    let p: u64 = end
+    while p > 0u64 {
+        let b: u8 = path[p - 1u64]
+        if is_path_sep(b) {
+            return .None
+        }
+        if b == 0x2Eu8 {
+            let dot: u64 = p - 1u64
+            // Leading dot in final component (e.g. ".bashrc") -> no extension.
+            if dot == 0u64 || is_path_sep(path[dot - 1u64]) {
+                return .None
+            }
+            // Parent directory component ".." -> no extension.
+            if dot + 1u64 == end
+                && path[dot - 1u64] == 0x2Eu8
+                && (dot == 1u64 || is_path_sep(path[dot - 2u64]))
+            {
+                return .None
+            }
+            return .Some(path[dot + 1u64..end])
+        }
+        p -= 1u64
+    }
+    .None
+}
+
+/// Extract the file extension `view str` from `path` with zero heap allocations.
+///
+/// Always UTF-8 boundary safe because `.`, `/`, and `\` are single-byte ASCII delimiters.
+pub fn extract_extension(path: str) -> Option<view str> from { path } {
+    let bs: [u8] = path
+    let end: u64 = strip_trailing_seps_and_dots(bs)
+    if end == 0u64 {
+        return .None
+    }
+    let p: u64 = end
+    while p > 0u64 {
+        let b: u8 = bs[p - 1u64]
+        if is_path_sep(b) {
+            return .None
+        }
+        if b == 0x2Eu8 {
+            let dot: u64 = p - 1u64
+            if dot == 0u64 || is_path_sep(bs[dot - 1u64]) {
+                return .None
+            }
+            if dot + 1u64 == end
+                && bs[dot - 1u64] == 0x2Eu8
+                && (dot == 1u64 || is_path_sep(bs[dot - 2u64]))
+            {
+                return .None
+            }
+            return .Some(path[dot + 1u64..end])
+        }
+        p -= 1u64
+    }
+    .None
+}
+
+// ---------------------------------------------------------------------------
+// Forward Lookup API (`from_ext`, `from_path`)
+// ---------------------------------------------------------------------------
+
+/// Guess the MIME type(s) for a raw byte-slice file extension (ASCII case-insensitive).
+///
+/// Performs an O(1) static hash lookup with zero heap allocations.
+@inline(always)
+pub fn from_ext_bytes(ext: [u8]) -> MimeGuess {
+    let ext_id: u64 = lookup_ext_id(ext)
+    if ext_id == NOT_FOUND_ID {
+        MimeGuess { packed: EMPTY_U16 }
+    } else {
+        MimeGuess { packed: ext_mime_pack_unchecked(ext_id) }
+    }
+}
+
+/// Guess the MIME type(s) for a file extension string (ASCII case-insensitive).
+///
+/// Strips nothing from `ext`. Returns an empty [[MimeGuess]] if `ext` is empty or unknown.
+@inline(always)
+pub fn from_ext(ext: str) -> MimeGuess {
+    from_ext_bytes(ext)
+}
+
+/// Guess the MIME type(s) for a raw byte-slice file path (no filesystem access).
+///
+/// Fast-paths backward scanning: touches at most `MAX_EXT_LEN + 2` bytes from the end
+/// of the final path component before rejecting extensions longer than any known entry.
+@inline(always)
+pub fn from_path_bytes(path: [u8]) -> MimeGuess {
+    let end: u64 = strip_trailing_seps_and_dots(path)
+    if end == 0u64 {
+        return MimeGuess { packed: EMPTY_U16 }
+    }
+    // Any extension longer than MAX_EXT_LEN (24) cannot match any database entry.
+    let stop: u64 = if end > MAX_EXT_LEN + 1u64 { end - (MAX_EXT_LEN + 1u64) } else { 0u64 }
+    let p: u64 = end
+    while p > stop {
+        let b: u8 = path[p - 1u64]
+        if is_path_sep(b) {
+            return MimeGuess { packed: EMPTY_U16 }
+        }
+        if b == 0x2Eu8 {
+            let dot: u64 = p - 1u64
+            // Empty extension ("file.", "..") or leading dotfile (".bashrc") -> empty guess.
+            if dot + 1u64 == end || dot == 0u64 || is_path_sep(path[dot - 1u64]) {
+                return MimeGuess { packed: EMPTY_U16 }
+            }
+            return from_ext_bytes(path[dot + 1u64..end])
+        }
+        p -= 1u64
+    }
+    MimeGuess { packed: EMPTY_U16 }
+}
+
+/// Guess the MIME type(s) for `path` by inspecting its extension (no filesystem access).
+@inline(always)
+pub fn from_path(path: str) -> MimeGuess {
+    from_path_bytes(path)
+}
+
+// ---------------------------------------------------------------------------
+// Reverse Mapping API (`get_extensions`, `get_mime_extensions`, `get_mime_extensions_str`)
+// ---------------------------------------------------------------------------
+
+/// Get the known file extensions for a `(toplevel, sublevel)` MIME type pair
+/// given as raw byte slices (ASCII case-insensitive).
+///
+/// Wildcards match `mime_guess 2.0.5` (`rev-mappings`) semantics:
+/// - If `toplevel == "*"`, returns all 1,417 reverse-mapped extension entries.
+/// - If `sublevel == "*"`, returns all extensions for `toplevel`.
+/// - Otherwise returns all extensions for exact `toplevel/sublevel`, or `.None` if unknown.
+@inline(always)
+pub fn get_extensions_bytes(toplevel: [u8], sublevel: [u8]) -> Option<Extensions> {
+    if toplevel.len() == 1u64 && toplevel[0u64] == 0x2Au8 {
+        return .Some(Extensions { start: 0u16, end: TOTAL_MIME_MAPPINGS.to_u16() })
+    }
+    let top_id: u64 = lookup_top_id(toplevel)
+    if top_id == TOP_NONE {
+        return .None
+    }
+    if sublevel.len() == 1u64 && sublevel[0u64] == 0x2Au8 {
+        return .Some(Extensions {
+            start: TOP_REV_START[top_id],
+            end: TOP_REV_END[top_id],
+        })
+    }
+    let mime_id: u64 = lookup_sub_mime_id(top_id, sublevel)
+    if mime_id == NOT_FOUND_ID {
+        return .None
+    }
+    let p: u64 = mime_id << 1u64
+    let start: u16 = std.bytes.load_u16_le(REV_SUB_OFFS, p)
+    let end: u16 = std.bytes.load_u16_le(REV_SUB_OFFS, p + 2u64)
+    .Some(Extensions { start, end })
+}
+
+/// Get the known file extensions for a `(toplevel, sublevel)` MIME type pair
+/// (ASCII case-insensitive, supporting `*` wildcards).
+@inline(always)
+pub fn get_extensions(toplevel: str, sublevel: str) -> Option<Extensions> {
+    get_extensions_bytes(toplevel, sublevel)
+}
+
+/// Alias for [[get_extensions]], taking `(top, sub)` MIME type parts.
+@inline(always)
+pub fn get_mime_extensions(top: str, sub: str) -> Option<Extensions> {
+    get_extensions_bytes(top, sub)
+}
+
+/// Get the known file extensions for a raw MIME type byte slice
+/// (e.g. `"image/png"`, `"text/plain; charset=utf-8"`, `"image/*"`, `"*/*"`).
+///
+/// Matches `mime_guess 2.0.5::get_mime_extensions_str`: trims leading/trailing
+/// whitespace, strips any `;...` parameter suffix, splits on the first `/`,
+/// and delegates to [[get_extensions_bytes]]. Returns `.None` on invalid or unknown input.
+@inline(always)
+pub fn get_mime_extensions_bytes(mime_bytes: [u8]) -> Option<Extensions> {
+    let start: u64 = 0u64
+    let end: u64 = mime_bytes.len()
+    while start < end && is_ascii_ws(mime_bytes[start]) {
+        start += 1u64
+    }
+    while end > start && is_ascii_ws(mime_bytes[end - 1u64]) {
+        end -= 1u64
+    }
+    if start >= end {
+        return .None
+    }
+    // Find first '/' and first ';' in one forward scan (parameters after ';' are ignored).
+    let slash: u64 = end
+    let lim: u64 = end
+    let i: u64 = start
+    while i < end {
+        let b: u8 = mime_bytes[i]
+        if b == 0x3Bu8 { // ';'
+            lim = i
+            break
+        }
+        if b == 0x2Fu8 && slash == end { // '/'
+            slash = i
+        }
+        i += 1u64
+    }
+    if slash >= lim {
+        return .None
+    }
+    get_extensions_bytes(mime_bytes[start..slash], mime_bytes[slash + 1u64..lim])
+}
+
+/// Get the known file extensions for a MIME type string
+/// (e.g. `"image/png"`, `"text/plain; charset=utf-8"`, `"image/*"`, `"*/*"`).
+@inline(always)
+pub fn get_mime_extensions_str(mime_str: str) -> Option<Extensions> {
+    get_mime_extensions_bytes(mime_str)
+}
+
+// ---------------------------------------------------------------------------
+// Database Introspection Helpers
+// ---------------------------------------------------------------------------
+
+/// Return the `idx`-th sorted extension in the database (`0..EXTENSION_COUNT`),
+/// or `.None` if out of bounds.
+@inline(always)
+pub fn extension_at(idx: u64) -> Option<view str> {
+    if idx < EXTENSION_COUNT {
+        .Some(ext_str_unchecked(idx))
+    } else {
+        .None
+    }
+}
+
+/// Return the `idx`-th sorted unique MIME string in the database (`0..MIME_TYPE_COUNT`),
+/// or `.None` if out of bounds.
+@inline(always)
+pub fn mime_at(idx: u64) -> Option<view str> {
+    if idx < MIME_TYPE_COUNT {
+        .Some(mime_str_unchecked(idx))
+    } else {
+        .None
+    }
+}

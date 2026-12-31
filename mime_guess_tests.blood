@@ -1,0 +1,483 @@
+/// Comprehensive unit and full-database parity test suite for `mime_guess`
+/// against `mime_guess 2.0.5` (`src/mime_types.rs`, `src/lib.rs`, `build.rs`).
+namespace mime_guess
+
+const TEST_FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325u64
+const TEST_FNV_PRIME: u64 = 0x0100_0000_01b3u64
+
+// Independent reference FNV-1a digests computed directly from upstream
+// `mime_guess-2.0.5/src/mime_types.rs` and `build.rs` ordering.
+const EXPECTED_FWD_DIGEST: u64 = 0x86ad_0b44_e51b_8b6fu64
+const EXPECTED_REV_ALL_DIGEST: u64 = 0x06a4_126c_c336_50bfu64
+const EXPECTED_REV_TOP_DIGEST: u64 = 0x50fd_3fee_f1ea_60e1u64
+const EXPECTED_REV_EXACT_DIGEST: u64 = 0xa50d_e2b8_fe29_37cdu64
+
+@inline(always)
+@overflow(wrap)
+priv fn test_mix(h: u64, v: u64) -> u64 {
+    (h ^ v) * TEST_FNV_PRIME
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn test_fold_str(h0: u64, s: str) -> u64 {
+    let bs: [u8] = s
+    let h: u64 = test_mix(h0, bs.len())
+    let i: u64 = 0u64
+    while i < bs.len() {
+        h = test_mix(h, bs[i].to_u64())
+        i += 1u64
+    }
+    h
+}
+
+// ---------------------------------------------------------------------------
+// 1. Exhaustive Full-Database Parity Verification (All 1,408 Extensions & 954 MIMEs)
+// ---------------------------------------------------------------------------
+
+test "exhaustive_all_1408_extensions_forward_parity" {
+    assert EXTENSION_COUNT == 1408u64
+    assert MIME_TYPE_COUNT == 954u64
+    assert TOTAL_MIME_MAPPINGS == 1417u64
+    assert TOP_LEVEL_COUNT == 12u64
+
+    let h: u64 = TEST_FNV_OFFSET
+    let total_refs: u64 = 0u64
+    let multi_count: u64 = 0u64
+
+    let i: u64 = 0u64
+    while i < EXTENSION_COUNT {
+        let .Some(ext) = extension_at(i) else {
+            assert false
+            return
+        }
+        // Check sorted lexicographic order and ASCII lowercase
+        if i > 0u64 {
+            let .Some(prev) = extension_at(i - 1u64) else {
+                assert false
+                return
+            }
+            assert prev < ext
+        }
+        let guess: MimeGuess = from_ext(ext)
+        assert !guess.is_empty()
+        let cnt: u64 = guess.len()
+        assert cnt == guess.count()
+        assert cnt >= 1u64 && cnt <= 3u64
+        if cnt > 1u64 {
+            multi_count += 1u64
+        }
+        total_refs += cnt
+
+        // Verify first_raw matches get(0)
+        assert guess.first_raw() == guess.get(0u64)
+        assert guess.get(cnt).is_none()
+
+        // Fold exact extension and all MIME strings from iter_raw
+        h = test_fold_str(h, ext)
+        h = test_mix(h, cnt)
+        let it: IterRaw = guess.iter_raw()
+        assert it.len() == cnt
+        let seen: u64 = 0u64
+        while it.next() is .Some(mt) {
+            assert guess.get(seen) is .Some(g) && g == mt
+            h = test_fold_str(h, mt)
+            seen += 1u64
+        }
+        assert seen == cnt
+        assert it.is_empty()
+        assert it.len() == 0u64
+        assert it.next().is_none()
+
+        // For single-segment extensions (no inner '.'), from_path("/dir/file." + ext) agrees with from_ext(ext)
+        if !ext.contains(".") {
+            let p: str = "/dir/file.$ext"
+            assert from_path(p) == guess
+        }
+
+        i += 1u64
+    }
+
+    assert extension_at(EXTENSION_COUNT).is_none()
+    assert mime_at(MIME_TYPE_COUNT).is_none()
+    assert total_refs == TOTAL_MIME_MAPPINGS
+    assert multi_count == 8u64
+    assert h == EXPECTED_FWD_DIGEST
+}
+
+test "exhaustive_all_reverse_mappings_exact_build_rs_order" {
+    // 1. Wildcard */* must return all 1,417 reverse entries in exact build.rs order
+    let .Some(all_exts) = get_mime_extensions_str("*/*") else {
+        assert false
+        return
+    }
+    assert all_exts.len() == TOTAL_MIME_MAPPINGS
+    assert !all_exts.is_empty()
+    let h_all: u64 = test_mix(TEST_FNV_OFFSET, all_exts.len())
+    let it_all: ExtensionsIter = all_exts.iter()
+    assert it_all.len() == TOTAL_MIME_MAPPINGS
+    while it_all.next() is .Some(ext) {
+        h_all = test_fold_str(h_all, ext)
+    }
+    assert it_all.is_empty()
+    assert h_all == EXPECTED_REV_ALL_DIGEST
+
+    // Any sublevel with top="*" returns all extensions (upstream impl_bin_search.rs line 22)
+    assert get_extensions("*", "anything") == .Some(all_exts)
+    assert get_mime_extensions_str("*/plain") == .Some(all_exts)
+
+    // 2. All 12 top/* wildcards in exact sorted order
+    let tops: [str; 12] = [
+        "application", "audio", "chemical", "drawing",
+        "font", "image", "message", "model",
+        "text", "video", "x-conference", "x-world",
+    ]
+    let h_top: u64 = TEST_FNV_OFFSET
+    let sum_top: u64 = 0u64
+    let ti: u64 = 0u64
+    while ti < 12u64 {
+        let top: str = tops[ti]
+        let .Some(exts) = get_extensions(top, "*") else {
+            assert false
+            return
+        }
+        assert get_mime_extensions(top, "*") == .Some(exts)
+        assert get_mime_extensions_str("$top/*") == .Some(exts)
+        sum_top += exts.len()
+        h_top = test_fold_str(h_top, top)
+        h_top = test_mix(h_top, exts.len())
+        let it: ExtensionsIter = exts.iter()
+        while it.next() is .Some(e) {
+            h_top = test_fold_str(h_top, e)
+        }
+        ti += 1u64
+    }
+    assert sum_top == TOTAL_MIME_MAPPINGS
+    assert h_top == EXPECTED_REV_TOP_DIGEST
+
+    // 3. All 954 exact type/subtype reverse mappings
+    let h_exact: u64 = TEST_FNV_OFFSET
+    let sum_exact: u64 = 0u64
+    let mi: u64 = 0u64
+    while mi < MIME_TYPE_COUNT {
+        let .Some(mt) = mime_at(mi) else {
+            assert false
+            return
+        }
+        let .Some(exts) = get_mime_extensions_str(mt) else {
+            assert false
+            return
+        }
+        assert !exts.is_empty()
+        sum_exact += exts.len()
+        h_exact = test_fold_str(h_exact, mt)
+        h_exact = test_mix(h_exact, exts.len())
+        let it: ExtensionsIter = exts.iter()
+        while it.next() is .Some(e) {
+            h_exact = test_fold_str(h_exact, e)
+            assert exts.contains(e)
+        }
+        mi += 1u64
+    }
+    assert sum_exact == TOTAL_MIME_MAPPINGS
+    assert h_exact == EXPECTED_REV_EXACT_DIGEST
+}
+
+// ---------------------------------------------------------------------------
+// 2. Upstream `src/lib.rs` Unit Tests & Common Extensions
+// ---------------------------------------------------------------------------
+
+test "upstream_basic_guessing_and_fallbacks" {
+    assert from_ext("gif").first_or_octet_stream() == "image/gif"
+    assert from_ext("TXT").first_or_octet_stream() == "text/plain"
+    assert from_ext("blahblah").first_or_octet_stream() == "application/octet-stream"
+    assert from_ext("blahblah").first_or_text_plain() == "text/plain"
+    assert from_ext("blahblah").first_or("application/custom") == "application/custom"
+    assert from_ext("gif").first_or("application/custom") == "image/gif"
+    assert from_ext("gif").first_or_text_plain() == "image/gif"
+
+    assert from_path("/path/to/file.gif").first_or_octet_stream() == "image/gif"
+    assert from_ext("gif").first_raw() is .Some(m1) && m1 == "image/gif"
+    assert from_ext("TXT").first_raw() is .Some(m2) && m2 == "text/plain"
+    assert from_ext("blahblah").first_raw().is_none()
+    assert from_path("/path/to/file.gif").first_raw() is .Some(m3) && m3 == "image/gif"
+    assert from_path("/path/to/file").first_raw().is_none()
+    assert get_mime_extensions_str("").is_none()
+}
+
+test "case_insensitivity_and_non_lowercase_mimes" {
+    assert from_ext("HTML").first_raw() is .Some(m1) && m1 == "text/html"
+    assert from_ext("Html").first_raw() is .Some(m2) && m2 == "text/html"
+    assert from_ext("Json").first_raw() is .Some(m3) && m3 == "application/json"
+    assert from_ext("PDF").first_raw() is .Some(m4) && m4 == "application/pdf"
+    assert from_ext("WASM").first_raw() is .Some(m5) && m5 == "application/wasm"
+    assert from_ext("Fe_Launch").first_raw() is .Some(m6) && m6 == "application/vnd.denovo.fcselayout-link"
+    assert from_ext("DISPOSITION-NOTIFICATION").first_raw() is .Some(m7) && m7 == "message/disposition-notification"
+    assert from_ext("123").first_raw() is .Some(m8) && m8 == "application/vnd.lotus-1-2-3"
+    assert from_ext("7Z").first_raw() is .Some(m9) && m9 == "application/x-7z-compressed"
+
+    // Exact upstream casing must be preserved in returned MIME strings
+    assert from_ext("psc1").first_raw() is .Some(ps) && ps == "application/PowerShell"
+    assert from_ext("docm").first_raw() is .Some(dm) && dm == "application/vnd.ms-word.document.macroEnabled.12"
+    assert from_ext("xlsm").first_raw() is .Some(xm) && xm == "application/vnd.ms-excel.sheet.macroEnabled.12"
+    assert from_ext("pptm").first_raw() is .Some(pm) && pm == "application/vnd.ms-powerpoint.presentation.macroEnabled.12"
+
+    // Dotted extensions: from_ext matches verbatim, while from_path uses last '.' (Path::extension parity)
+    assert from_ext("dll.config").first_raw() is .Some(dc) && dc == "text/xml"
+    assert from_ext("exe.config").first_raw() is .Some(ec) && ec == "text/xml"
+    assert from_path("app.dll.config").first_raw() is .Some(pc) && pc == "application/xml"
+
+    // Reverse lookup for mixed-case MIME strings works case-insensitively
+    assert get_mime_extensions_str("application/powershell") is .Some(ep1) && ep1.contains("psc1")
+    assert get_mime_extensions_str("APPLICATION/POWERSHELL") is .Some(ep2) && ep2.contains("PSC1")
+    assert get_mime_extensions_str("application/vnd.ms-excel.sheet.macroenabled.12") is .Some(ex) && ex.contains("xlsm")
+}
+
+test "all_eight_multi_mime_extensions_and_double_ended_iter" {
+    // 1. ttf (3 MIME types)
+    let ttf: MimeGuess = from_ext("TTF")
+    assert ttf.len() == 3u64
+    assert ttf.count() == 3u64
+    assert ttf.first_raw() is .Some(t0) && t0 == "font/ttf"
+    assert ttf.get(1u64) is .Some(t1) && t1 == "application/x-font-ttf"
+    assert ttf.get(2u64) is .Some(t2) && t2 == "application/font-sfnt"
+    assert ttf.get(3u64).is_none()
+
+    // Test double-ended IterRaw on ttf
+    let it: IterRaw = ttf.iter_raw()
+    assert it.len() == 3u64
+    assert it.next_back() is .Some(b2) && b2 == "application/font-sfnt"
+    assert it.next() is .Some(f0) && f0 == "font/ttf"
+    assert it.len() == 1u64
+    assert it.next_back() is .Some(b1) && b1 == "application/x-font-ttf"
+    assert it.is_empty()
+    assert it.next().is_none()
+    assert it.next_back().is_none()
+
+    // 2. md
+    let md: MimeGuess = from_ext("md")
+    assert md.len() == 2u64
+    assert md.get(0u64) is .Some(md0) && md0 == "text/markdown"
+    assert md.get(1u64) is .Some(md1) && md1 == "text/x-markdown"
+
+    // 3. gz
+    let gz: MimeGuess = from_ext("gz")
+    assert gz.len() == 2u64
+    assert gz.get(0u64) is .Some(gz0) && gz0 == "application/gzip"
+    assert gz.get(1u64) is .Some(gz1) && gz1 == "application/x-gzip"
+
+    // 4. mp2
+    let mp2: MimeGuess = from_ext("mp2")
+    assert mp2.len() == 2u64
+    assert mp2.get(0u64) is .Some(mp20) && mp20 == "audio/mpeg"
+    assert mp2.get(1u64) is .Some(mp21) && mp21 == "video/mpeg"
+
+    // 5. parquet
+    let pq: MimeGuess = from_ext("parquet")
+    assert pq.len() == 2u64
+    assert pq.get(0u64) is .Some(pq0) && pq0 == "application/vnd.apache.parquet"
+    assert pq.get(1u64) is .Some(pq1) && pq1 == "application/x-parquet"
+
+    // 6. dcr, 7. erf, 8. srf
+    assert from_ext("dcr").len() == 2u64
+    assert from_ext("dcr").get(1u64) is .Some(d1) && d1 == "image/x-kodak-dcr"
+    assert from_ext("erf").len() == 2u64
+    assert from_ext("erf").get(1u64) is .Some(e1) && e1 == "image/x-epson-erf"
+    assert from_ext("srf").len() == 2u64
+    assert from_ext("srf").get(0u64) is .Some(s0) && s0 == "text/plain"
+    assert from_ext("srf").get(1u64) is .Some(s1) && s1 == "image/x-sony-srf"
+}
+
+// ---------------------------------------------------------------------------
+// 3. `from_path` & `extract_extension` Edge Cases
+// ---------------------------------------------------------------------------
+
+test "from_path_and_extract_extension_edge_cases" {
+    // Dotfiles (leading dot with no second dot -> None)
+    assert extract_extension(".bashrc").is_none()
+    assert from_path(".bashrc").is_empty()
+    assert extract_extension("/home/user/.bashrc").is_none()
+    assert from_path("/home/user/.bashrc").is_empty()
+    assert extract_extension("C:\\Users\\alice\\.gitignore").is_none()
+    assert from_path("C:\\Users\\alice\\.gitignore").is_empty()
+
+    // Dotfiles with extensions
+    assert extract_extension(".config.json") is .Some(e1) && e1 == "json"
+    assert from_path(".config.json").first_raw() is .Some(m1) && m1 == "application/json"
+    assert extract_extension("..json") is .Some(e2) && e2 == "json"
+    assert from_path("..json").first_raw() is .Some(m2) && m2 == "application/json"
+    assert extract_extension("/dir/.hidden.tar.gz") is .Some(e3) && e3 == "gz"
+    assert from_path("/dir/.hidden.tar.gz").first_raw() is .Some(m3) && m3 == "application/gzip"
+
+    // Multi-dot filenames
+    assert extract_extension("archive.tar.gz") is .Some(e4) && e4 == "gz"
+    assert from_path("archive.tar.gz").first_raw() is .Some(m4) && m4 == "application/gzip"
+    assert from_path("app.min.bundle.JS").first_raw() is .Some(m5) && m5 == "text/javascript"
+
+    // Special components: "", "/", ".", "..", "...", trailing dot
+    assert extract_extension("").is_none()
+    assert extract_extension("/").is_none()
+    assert extract_extension("///").is_none()
+    assert extract_extension("\\").is_none()
+    assert extract_extension(".").is_none()
+    assert extract_extension("..").is_none()
+    assert extract_extension("/a/b/..").is_none()
+    assert extract_extension("a\\b\\..").is_none()
+    assert extract_extension("...").is_some()
+    assert from_path("...").is_empty()
+    assert extract_extension("file.") is .Some(empty_ext) && empty_ext == ""
+    assert from_path("file.").is_empty()
+    assert extract_extension(".a.") is .Some(empty_ext2) && empty_ext2 == ""
+    assert from_path(".a.").is_empty()
+
+    // Trailing separators and trailing "/." components (Rust Path::components parity)
+    assert extract_extension("foo/bar.txt/") is .Some(t1) && t1 == "txt"
+    assert from_path("foo/bar.txt/").first_raw() is .Some(mt1) && mt1 == "text/plain"
+    assert extract_extension("foo/bar.txt///") is .Some(t2) && t2 == "txt"
+    assert from_path("foo/bar.txt///").first_raw() is .Some(mt2) && mt2 == "text/plain"
+    assert extract_extension("foo/bar.txt/.") is .Some(t3) && t3 == "txt"
+    assert from_path("foo/bar.txt/.").first_raw() is .Some(mt3) && mt3 == "text/plain"
+    assert extract_extension("foo/bar.txt/./.") is .Some(t4) && t4 == "txt"
+    assert extract_extension("foo/bar.txt/..").is_none()
+    assert from_path("foo/bar.txt/..").is_empty()
+    assert extract_extension("./.").is_none()
+    assert extract_extension("/.").is_none()
+
+    // Windows and mixed path separators
+    assert extract_extension("C:\\Users\\dev\\photo.PNG") is .Some(w1) && w1 == "PNG"
+    assert from_path("C:\\Users\\dev\\photo.PNG").first_raw() is .Some(wm1) && wm1 == "image/png"
+    assert from_path("C:\\Users\\dev\\photo.PNG\\").first_raw() is .Some(wm2) && wm2 == "image/png"
+    assert extract_extension("dir.with.dots/noext").is_none()
+    assert from_path("dir.with.dots/noext").is_empty()
+    assert extract_extension("dir.with.dots\\noext").is_none()
+    assert from_path("dir.with.dots\\noext").is_empty()
+
+    // UTF-8 multibyte paths
+    assert extract_extension("/dados/relatório.pdf") is .Some(u1) && u1 == "pdf"
+    assert from_path("/dados/relatório.pdf").first_raw() is .Some(um1) && um1 == "application/pdf"
+    assert from_path("/日本語/画像.WEBP").first_raw() is .Some(um2) && um2 == "image/webp"
+    assert from_path("/🔥/clip.mp4").first_raw() is .Some(um3) && um3 == "video/mp4"
+    assert from_path("/café/sem_extensão").is_empty()
+
+    // Very long extension (> MAX_EXT_LEN = 24) and very long extensionless filename
+    assert extract_extension("a.abcdefghijklmnopqrstuvwxyz012345") is .Some(le) && le.len() == 32u64
+    assert from_path("a.abcdefghijklmnopqrstuvwxyz012345").is_empty()
+    assert from_path("/very/long/directory/filename_without_any_dot_extension_at_all_1234567890").is_empty()
+}
+
+// ---------------------------------------------------------------------------
+// 4. Reverse Mapping Edge Cases, Parameters, Eq/Hash/Show
+// ---------------------------------------------------------------------------
+
+test "reverse_mapping_parameters_wildcards_and_errors" {
+    // Parameters stripped after ';'
+    let .Some(tp) = get_mime_extensions_str("text/plain") else {
+        assert false
+        return
+    }
+    assert get_mime_extensions_str("text/plain; charset=utf-8") == .Some(tp)
+    assert get_mime_extensions_str("  TEXT/PLAIN; charset=utf-8  ") == .Some(tp)
+    assert get_mime_extensions_str("\ttext/plain\r\n") == .Some(tp)
+    assert tp.contains("txt")
+    assert tp.contains("TXT")
+    assert tp.contains("log")
+    assert !tp.contains("png")
+    assert !tp.contains("nonexistent_ext")
+
+    // Upstream lib.rs parity: space BEFORE ';' stays on subtype -> None
+    assert get_mime_extensions_str("text/plain ; charset=utf-8").is_none()
+
+    // Wildcards & case-insensitivity
+    let .Some(imgs) = get_mime_extensions_str("IMAGE/*") else {
+        assert false
+        return
+    }
+    assert imgs.len() == 102u64
+    assert imgs.contains("png")
+    assert imgs.contains("jpg")
+    assert imgs.contains("webp")
+    assert imgs.contains("svg")
+    assert !imgs.contains("mp4")
+
+    // Double-ended ExtensionsIter check
+    let .Some(mkv) = get_mime_extensions_str("video/x-matroska") else {
+        assert false
+        return
+    }
+    assert mkv.len() == 3u64
+    assert mkv.first() is .Some(m0) && m0 == "mk3d"
+    let it: ExtensionsIter = mkv.iter()
+    assert it.next_back() is .Some(mb2) && mb2 == "mkv"
+    assert it.next() is .Some(mf0) && mf0 == "mk3d"
+    assert it.next_back() is .Some(mb1) && mb1 == "mks"
+    assert it.is_empty()
+    assert it.next().is_none()
+    assert it.next_back().is_none()
+
+    // Owned Vec conversion
+    let v: Vec<str> = mkv.to_vec()
+    assert v.len() == 3u64
+    assert v[0u64] == "mk3d" && v[1u64] == "mks" && v[2u64] == "mkv"
+
+    // Structural slice equality across distinct subtypes with identical extension list
+    let .Some(gz1) = get_mime_extensions_str("application/gzip") else {
+        assert false
+        return
+    }
+    let .Some(gz2) = get_mime_extensions_str("application/x-gzip") else {
+        assert false
+        return
+    }
+    assert gz1 == gz2
+    assert std.Hash.hash(gz1) == std.Hash.hash(gz2)
+
+    // Invalid / unknown reverse lookups return .None without trapping
+    assert get_mime_extensions_str("").is_none()
+    assert get_mime_extensions_str("   ").is_none()
+    assert get_mime_extensions_str("noslash").is_none()
+    assert get_mime_extensions_str(";text/plain").is_none()
+    assert get_mime_extensions_str("text/").is_none()
+    assert get_mime_extensions_str("/plain").is_none()
+    assert get_mime_extensions_str("text/plain/extra").is_none()
+    assert get_mime_extensions_str("unknown/plain").is_none()
+    assert get_mime_extensions_str("text/unknown_subtype_xyz").is_none()
+    assert get_extensions("unknown", "*").is_none()
+    assert get_extensions("", "plain").is_none()
+}
+
+test "mime_guess_and_extensions_eq_hash_show" {
+    let g1: MimeGuess = from_ext("jpg")
+    let g2: MimeGuess = from_ext("JPEG")
+    let g3: MimeGuess = from_ext("png")
+    assert g1 == g2
+    assert std.Hash.hash(g1) == std.Hash.hash(g2)
+    assert g1 != g3
+    assert MimeGuess.empty() == from_ext("definitely_unknown_ext")
+
+    let s_md: str = std.text.show(from_ext("md"))
+    assert s_md == "MimeGuess([\"text/markdown\", \"text/x-markdown\"])"
+    let s_empty: str = std.text.show(MimeGuess.empty())
+    assert s_empty == "MimeGuess([])"
+
+    let .Some(mkv) = get_mime_extensions_str("video/x-matroska") else {
+        assert false
+        return
+    }
+    let s_mkv: str = std.text.show(mkv)
+    assert s_mkv == "Extensions([\"mk3d\", \"mks\", \"mkv\"])"
+    assert Extensions.empty().is_empty()
+    assert Extensions.empty().first().is_none()
+}
+
+test "invalid_ascii_control_bytes_not_confused_by_case_mask" {
+    // Ensure (b | 0x20) in hashing never causes false positives against digits/punctuation
+    // 0x10 | 0x20 == '0' (0x30), 0x0D | 0x20 == '-' (0x2D), 0x7F == '_' | 0x20
+    let bad_123: [u8; 3] = [0x11u8, 0x12u8, 0x13u8] // | 0x20 == "123"
+    assert from_ext_bytes(bad_123).is_empty()
+
+    let bad_7z: [u8; 2] = [0x17u8, 0x7Au8] // | 0x20 == "7z"
+    assert from_ext_bytes(bad_7z).is_empty()
+
+    let bad_fe: [u8; 9] = [0x66u8, 0x65u8, 0x7Fu8, 0x6Cu8, 0x61u8, 0x75u8, 0x6Eu8, 0x63u8, 0x68u8] // "fe\x7flaunch"
+    assert from_ext_bytes(bad_fe).is_empty()
+}
