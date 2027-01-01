@@ -1,0 +1,26 @@
+# mime-guess (Blood-Libs)
+
+> Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension <-> MIME database (1,408 extensions, 954 MIME types, 1,417 forward/reverse mappings): static open-addressing HT, 2B Copy MimeGuess, @budget(max_heap_allocs: 0) & mime_guess 2.0.5 parity
+
+- Version: v0.1.0
+- Package name: mime_guess
+- Install: `blood pkg add github:Blood-Libs/mime-guess@v0.1.0 --name mime_guess`
+- License: MIT
+- Purity: caps: [], 0 unsafe, freestanding wasm32-unknown-unknown
+- Category: Web, HTTP & Email
+- Repository: https://github.com/Blood-Libs/mime-guess
+- Docs: https://blood-libs.github.io/mime-guess/
+- Benchmarks: https://blood-libs.github.io/benchmarks/
+
+## Benchmark Summary (vs Rust 1.101, Ryzen 9 9950X3D)
+- Native x86_64: Blood 0.418 ms vs Rust 0.970 ms (2.32x Rust/Blood)
+- WASM32: Blood 0.541 ms vs Rust 1.260 ms
+- Native ELF: Blood 237.8 KiB vs Rust 615.3 KiB (-61%)
+- Peak RSS: Blood 1916 KiB vs Rust 2428 KiB (-21%)
+
+## Modules (5 source files, 4432 LOC, 13 pub fn)
+- `ext_data.blood` (1573 LOC, 0 pub fn, 0 pub types)
+- `lookup.blood` (299 LOC, 13 pub fn, 0 pub types)
+- `mime_data.blood` (1070 LOC, 0 pub fn, 0 pub types)
+- `tables.blood` (281 LOC, 0 pub fn, 4 pub types)
+- `types.blood` (439 LOC, 0 pub fn, 6 pub types)

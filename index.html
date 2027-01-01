@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mime-guess | Blood-Libs Pure Blood Library</title>
+  <meta name="description" content="mime-guess (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension &lt;-&gt; MIME database (1,408 extensions, 954 MIME types, 1,41">
+  <link rel="canonical" href="https://blood-libs.github.io/mime-guess/">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blood-Libs">
+  <meta property="og:title" content="mime-guess | Blood-Libs Pure Blood Library">
+  <meta property="og:description" content="mime-guess (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension &lt;-&gt; MIME database (1,408 extensions, 954 MIME types, 1,41">
+  <meta property="og:url" content="https://blood-libs.github.io/mime-guess/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="mime-guess | Blood-Libs Pure Blood Library">
+  <meta name="twitter:description" content="mime-guess (v0.1.0): Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension &lt;-&gt; MIME database (1,408 extensions, 954 MIME types, 1,41">
+  <script>(function(){try{var t=localStorage.getItem("blood-libs-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "mime-guess", "description": "Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension <-> MIME database (1,408 extensions, 954 MIME types, 1,417 forward/reverse mappings): static open-addressing HT, 2B Copy MimeGuess, @budget(max_heap_allocs: 0) & mime_guess 2.0.5 parity", "version": "v0.1.0", "programmingLanguage": "Blood", "codeRepository": "https://github.com/Blood-Libs/mime-guess", "url": "https://blood-libs.github.io/mime-guess/", "license": "https://opensource.org/licenses/MIT", "keywords": ["blood", "blood-lang", "file-extension", "media-type", "mime", "mime-types", "wasm32", "zero-alloc", "zero-unsafe"], "dateModified": "2026-12-31"}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="live-status" class="sr-only" aria-live="polite"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#161513"/><path d="M16 5.5 L24.5 17.5 A8.8 8.8 0 1 1 7.5 17.5 Z" fill="#9E1B24"/><path d="M16 5.5 L24.5 17.5 A8.8 8.8 0 0 1 16 26.3 Z" fill="#C9333E"/><path d="M16 11 L20 17.2 A4.2 4.2 0 0 1 16 21.8 Z" fill="#F7F6F3" fill-opacity="0.22"/></svg><span>Blood-Libs</span></a>
+        <span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current">mime-guess</span>
+      </div>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="#install">Install</a><a href="#benchmarks">Benchmarks</a><a href="#documentation">Docs</a><a href="#api">API</a><a href="#changelog">Changelog</a><a href="https://github.com/Blood-Libs/mime-guess" rel="noopener">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme">
+          <span class="theme-label">Dark</span>
+        </button>
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation menu">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    
+    <section class="masthead">
+      <div class="container">
+        <h1>mime-guess</h1>
+        <p class="masthead-sub">Pure-Blood (caps: [], 0 unsafe, freestanding wasm32) zero-dep O(1) file extension &lt;-&gt; MIME database (1,408 extensions, 954 MIME types, 1,417 forward/reverse mappings): static open-addressing HT, 2B Copy MimeGuess, @budget(max_heap_allocs: 0) &amp; mime_guess 2.0.5 parity</p>
+        <div class="meta-line"><span>Version <strong class="mono">v0.1.0</strong></span><span>License <strong>MIT</strong></span><span>Purity <strong class="mono">caps: []</strong>, 0 unsafe</span><span>Target <strong class="mono">wasm32-unknown-unknown</strong></span><span>Tests <strong class="tnum">15/15 native passed</strong> (0.85s)</span><span>Upstream <strong>mime_guess 2.0.5</strong></span></div>
+        <div class="cta-row">
+          <a class="btn-primary" href="https://github.com/Blood-Libs/mime-guess" rel="noopener">View source on GitHub</a>
+          <a class="btn-quiet" href="https://github.com/Blood-Libs/mime-guess/releases/tag/v0.1.0" rel="noopener">Release v0.1.0</a>
+          <a class="btn-quiet" href="../benchmarks/">All benchmarks</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <section class="section" id="install">
+        <h2>Install</h2>
+        <p class="section-lead">Requires Blood <span class="mono">v0.0.26</span>. Core library declares <span class="mono">caps: []</span> and uses zero <span class="mono">unsafe</span> blocks.</p>
+        <div class="install-grid">
+          <div class="copy-block">
+            <div class="copy-head">
+              <span class="mono">CLI (blood pkg add)</span>
+              <button type="button" class="copy-btn" data-copy="install-cmd" aria-label="Copy install command">Copy</button>
+            </div>
+            <pre><code id="install-cmd"><span class="tok-kw">blood</span> <span class="tok-kw">pkg</span> <span class="tok-kw">add</span> github:Blood-Libs/mime-guess@v0.1.0 --name mime_guess</code></pre>
+          </div>
+          <div class="copy-block">
+            <div class="copy-head">
+              <span class="mono">package.blood</span>
+              <button type="button" class="copy-btn" data-copy="pkg-blood-snip" aria-label="Copy package.blood snippet">Copy</button>
+            </div>
+            <pre><code id="pkg-blood-snip"><span class="tok-kw">Package</span> {
+    name: <span class="tok-str">&quot;my_app&quot;</span>
+    src: <span class="tok-str">&quot;.&quot;</span>
+    deps: [<span class="tok-kw">Dep</span> { name: <span class="tok-str">&quot;mime_guess&quot;</span>, caps: [] }]
+    caps: []
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      
+        <section class="section" id="benchmarks">
+          <h2>Benchmarks vs Rust 1.101</h2>
+          <p class="section-lead">Measured on AMD Ryzen 9 9950X3D (Ubuntu 24.04, Blood v0.0.26, rustc 1.101.0) with deterministic fixtures and exact FNV-1a parity checksums. Full suite in <a href="../benchmarks/">Blood-Libs Benchmarks</a>.</p>
+          <div class="bench-grid">
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native x86_64 latency</span>
+                <span class="bench-verdict is-blood">Blood 2.32x faster</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:43.0%"></div></div><span class="bar-val">0.418 ms</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">0.970 ms</span></div>
+              <p class="bench-note">77 iters per sample, 15 ABBA rounds, lower is faster.</p>
+            </div>
+            
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">WASM32 freestanding (Node v22 V8)</span>
+                <span class="bench-verdict is-blood">Blood 2.33x faster</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:42.9%"></div></div><span class="bar-val">0.541 ms</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">1.260 ms</span></div>
+              <p class="bench-note">47 iters per sample, 0 host imports, lower is faster.</p>
+            </div>
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native ELF binary size</span>
+                <span class="bench-verdict is-blood">-61% vs Rust</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:38.7%"></div></div><span class="bar-val">237.8 KiB</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">615.3 KiB</span></div>
+              <p class="bench-note">WASM Oz gzip: <strong>33.6 KiB</strong> vs Rust 52.6 KiB (-36%)</p>
+            </div>
+            <div class="bench-panel">
+              <div class="bench-panel-head">
+                <span class="bench-panel-title">Native peak RSS</span>
+                <span class="bench-verdict is-blood">-21% vs Rust</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Blood</span><div class="bar-track"><div class="bar-fill blood" style="width:78.9%"></div></div><span class="bar-val">1916 KiB</span></div>
+              <div class="bar-row"><span class="bar-label">Rust</span><div class="bar-track"><div class="bar-fill rust" style="width:100.0%"></div></div><span class="bar-val">2428 KiB</span></div>
+              <p class="bench-note">Measured with default overflow traps enabled in Blood.</p>
+            </div>
+          </div>
+          
+          <div class="verify-box">
+            <div><span class="verify-label">Fixture size</span><span class="verify-val">180201 bytes</span></div>
+            <div><span class="verify-label">FNV-1a parity checksum</span><span class="verify-val">1687176158498818213</span></div>
+            <div><span class="verify-label">5x liveness scaling</span><span class="verify-val">Blood 4.98x / Rust 5.03x</span></div>
+            <div style="grid-column: 1 / -1;"><span class="verify-label">Fixture SHA-256</span><span class="verify-val">872185c7de7464cd487edd25d1d337b14977ad3905d7b18b8ec55affb83b5202</span></div>
+          </div>
+          <div class="caveat-box"><strong>Methodology note</strong><p><strong>Blood is 2.32× faster natively</strong> (<code>0.418 ms</code> vs <code>0.970 ms</code>) and <strong>Blood is 2.33× faster in WASM32</strong> (-36% <code>Oz</code> gz), with <code>0 unsafe</code>, <code>caps: []</code>, -61% native ELF, and -21% Peak RSS.</p></div>
+        </section>
+
+      <section class="section" id="documentation">
+        <h2>Documentation</h2>
+        <div class="prose"><p>Pure <strong>Blood <code>v0.0.26</code></strong> file extension ↔ MIME media-type database and O(1) zero-allocation lookup library with 100% database and semantic parity against <a href="https://github.com/abonander/mime_guess" rel="noopener"><code>abonander/mime_guess</code></a> (<code>mime_guess 2.0.5</code>, MIT).</p>
+<h2 id="doc-capabilities-scope">Capabilities &amp; Scope<a class="heading-anchor" href="#doc-capabilities-scope" aria-label="Link to section">#</a></h2>
+<ul><li><strong>Complete <code>mime_guess 2.0.5</code> Database (<code>ext_data.blood</code>, <code>mime_data.blood</code>, <code>tables.blood</code>):</strong></li><li>All <strong>1,408</strong> unique file extensions, <strong>954</strong> unique MIME media-type strings (preserving exact upstream casing such as <code>application/PowerShell</code> and Microsoft Office <code>macroEnabled.12</code> types), and <strong>1,417</strong> forward and reverse mappings across all <strong>12</strong> top-level types.</li><li>Preserves exact upstream multi-MIME priority ordering for all 8 multi-type extensions (<code>dcr</code>, <code>erf</code>, <code>gz</code>, <code>md</code>, <code>mp2</code>, <code>parquet</code>, <code>srf</code>, <code>ttf</code>).</li><li>Backed by compact immutable static tables (<code>4,096</code>-slot <code>EXT_HT</code>, avg <code>1.21</code> probes; <code>2,048</code>-slot <code>REV_HT</code>, avg <code>1.34</code> probes; O(1) top-level dispatch) with <strong>zero runtime initialization</strong> and <strong>zero heap allocations</strong>.</li><li><strong>Forward Lookup (<code>from_ext</code>, <code>from_path</code>, <code>MimeGuess</code>, <code>IterRaw</code>):</strong></li><li><code>from_ext(ext)</code> / <code>from_ext_bytes(ext)</code> — ASCII case-insensitive O(1) lookup, stripping nothing from the extension.</li><li><code>from_path(path)</code> / <code>from_path_bytes(path)</code> — Rust <code>Path::extension()</code> semantics across both <code>/</code> and <code>\</code> separators: ignores leading-dot dotfiles (<code>.bashrc</code>, <code>/home/u/.gitignore</code>), handles dotfiles with extensions (<code>.config.json</code>, <code>..json</code>), trailing slashes and <code>/.</code> components (<code>foo/bar.txt/</code>, <code>foo/bar.txt/.</code>), parent directory references (<code>..</code>), multi-dot names (<code>archive.tar.gz</code> → <code>gz</code>), and UTF-8 multibyte paths with zero filesystem access.</li><li>Compact 2-byte <code>@derive(Copy)</code> <code>MimeGuess</code> with <code>first_raw()</code>, <code>first_or_octet_stream()</code>, <code>first_or_text_plain()</code>, <code>first_or(fallback)</code>, <code>is_empty()</code>, <code>len()</code>, <code>count()</code>, <code>get(idx)</code>, and double-ended exact-size <code>iter_raw()</code> (<code>IterRaw.next</code> / <code>next_back</code>).</li><li><strong>Reverse Lookup (<code>get_extensions</code>, <code>get_mime_extensions</code>, <code>get_mime_extensions_str</code>, <code>Extensions</code>):</strong></li><li>Exact <code>&quot;type/subtype&quot;</code>, top-level wildcard <code>&quot;type/*&quot;</code>, and global wildcard <code>&quot;*/*&quot;</code> lookups returning zero-allocation <code>Extensions</code> slices in exact <code>mime_guess 2.0.5</code> (<code>build.rs</code>) sorted order.</li><li><code>get_mime_extensions_str</code> trims surrounding ASCII whitespace, strips <code>;...</code> media-type parameters, and matches case-insensitively without ever trapping on malformed inputs.</li><li><code>Extensions</code> provides <code>len()</code>, <code>is_empty()</code>, <code>get(idx)</code>, <code>first()</code>, double-ended <code>iter()</code> (<code>ExtensionsIter</code>), ASCII case-insensitive <code>contains(ext)</code>, <code>to_vec()</code>, <code>Eq</code>, <code>Hash</code>, and <code>Show</code>.</li></ul>
+<h2 id="doc-design-highlights">Design Highlights<a class="heading-anchor" href="#doc-design-highlights" aria-label="Link to section">#</a></h2>
+<ul><li><strong>Pure &amp; freestanding:</strong> <code>caps: []</code>, <code>0 unsafe</code>, <code>0 extern service</code>, <strong>0 external dependencies</strong> (<code>std</code> only) — compiles natively and to freestanding <code>wasm32-unknown-unknown</code> with <strong>0 host imports</strong>.</li><li><strong>Proven zero-allocation hot paths:</strong> 3 <code>@budget(max_heap_allocs: 0)</code> proofs verify that <code>from_ext</code>, <code>from_path</code>, <code>extract_extension</code>, <code>first_raw</code>, <code>first_or_octet_stream</code>, <code>first_or_text_plain</code>, <code>first_or</code>, <code>iter_raw</code>, <code>get_extensions</code>, <code>get_mime_extensions</code>, <code>get_mime_extensions_str</code>, <code>Extensions.iter</code>, and <code>Extensions.contains</code> perform <strong>0 heap allocations</strong> even on &gt;23-byte extensions and media types.</li><li><strong>Exhaustively verified:</strong> 15 VM tests across <code>mime_guess_tests.blood</code> (100% exhaustive digest verification over all 1,408 extensions, all 1,417 forward mappings, all 12 <code>top/*</code> wildcards, <code>*/*</code>, and all 954 exact reverse mappings, plus path/dotfile/casing/parameter edge cases) and <code>budget_property_tests.blood</code> (3 <code>@budget(max_heap_allocs: 0)</code> proofs and 3 <code>std.Tape</code> property &amp; zero-trap fuzz suites).</li></ul>
+<h2 id="doc-installation">Installation<a class="heading-anchor" href="#doc-installation" aria-label="Link to section">#</a></h2>
+<p>Add <code>mime_guess</code> to your <code>package.blood</code>:</p>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-1" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-1"><span class="tok-kw">Package</span> {
+    name: <span class="tok-str">&quot;my_app&quot;</span>
+    src: <span class="tok-str">&quot;.&quot;</span>
+    deps: [
+        <span class="tok-kw">Dep</span> { name: <span class="tok-str">&quot;mime_guess&quot;</span>, git: <span class="tok-str">&quot;https://github.com/Blood-Libs/mime-guess&quot;</span>, tag: <span class="tok-str">&quot;v0.1.0&quot;</span>, caps: [] }
+    ]
+    caps: []
+}</code></pre></div>
+<h2 id="doc-quick-start">Quick Start<a class="heading-anchor" href="#doc-quick-start" aria-label="Link to section">#</a></h2>
+<h3 id="doc-guessing-mime-types-from-extensions-paths">Guessing MIME Types from Extensions &amp; Paths<a class="heading-anchor" href="#doc-guessing-mime-types-from-extensions-paths" aria-label="Link to section">#</a></h3>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-2" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-2"><span class="tok-kw">let</span> g1: mime_guess.MimeGuess = mime_guess.from_ext(<span class="tok-str">&quot;HTML&quot;</span>)
+<span class="tok-kw">assert</span> g1.first_raw() is .Some(m) &amp;&amp; m == <span class="tok-str">&quot;text/html&quot;</span>
+
+<span class="tok-kw">let</span> g2: mime_guess.MimeGuess = mime_guess.from_path(<span class="tok-str">&quot;/var/www/assets/archive.tar.gz&quot;</span>)
+<span class="tok-kw">assert</span> g2.len() == <span class="tok-num">2u64</span>
+<span class="tok-kw">assert</span> g2.first_or_octet_stream() == <span class="tok-str">&quot;application/gzip&quot;</span>
+
+<span class="tok-kw">let</span> it: mime_guess.IterRaw = g2.iter_raw()
+<span class="tok-kw">while</span> it.next() is .Some(mt) {
+    <span class="tok-com">// Yields &quot;application/gzip&quot;, then &quot;application/x-gzip&quot; (0 heap allocations)</span>
+    <span class="tok-kw">let</span> _ = mt
+}
+
+<span class="tok-com">// Dotfiles and unknown extensions cleanly return empty guesses</span>
+<span class="tok-kw">assert</span> mime_guess.from_path(<span class="tok-str">&quot;/home/user/.bashrc&quot;</span>).is_empty()
+<span class="tok-kw">assert</span> mime_guess.from_ext(<span class="tok-str">&quot;unknown&quot;</span>).first_or_octet_stream() == <span class="tok-str">&quot;application/octet-stream&quot;</span>
+<span class="tok-kw">assert</span> mime_guess.from_ext(<span class="tok-str">&quot;unknown&quot;</span>).first_or_text_plain() == <span class="tok-str">&quot;text/plain&quot;</span></code></pre></div>
+<h3 id="doc-reverse-lookups-exact-wildcard">Reverse Lookups (Exact &amp; Wildcard)<a class="heading-anchor" href="#doc-reverse-lookups-exact-wildcard" aria-label="Link to section">#</a></h3>
+<div class="copy-block"><div class="copy-head"><span class="mono">blood</span><button type="button" class="copy-btn" data-copy="doc-code-3" aria-label="Copy blood snippet">Copy</button></div><pre><code id="doc-code-3"><span class="tok-kw">if</span> mime_guess.get_mime_extensions_str(<span class="tok-str">&quot;text/plain; charset=utf-8&quot;</span>) is .Some(exts) {
+    <span class="tok-kw">assert</span> exts.contains(<span class="tok-str">&quot;txt&quot;</span>)
+    <span class="tok-kw">assert</span> exts.contains(<span class="tok-str">&quot;log&quot;</span>)
+}
+
+<span class="tok-kw">if</span> mime_guess.get_mime_extensions_str(<span class="tok-str">&quot;image/*&quot;</span>) is .Some(img_exts) {
+    <span class="tok-kw">assert</span> img_exts.len() == <span class="tok-num">102u64</span>
+    <span class="tok-kw">let</span> it: mime_guess.ExtensionsIter = img_exts.iter()
+    <span class="tok-kw">while</span> it.next() is .Some(ext) {
+        <span class="tok-kw">let</span> _ = ext
+    }
+}
+
+<span class="tok-kw">if</span> mime_guess.get_extensions(<span class="tok-str">&quot;video&quot;</span>, <span class="tok-str">&quot;x-matroska&quot;</span>) is .Some(mkv) {
+    <span class="tok-com">// Yields &quot;mk3d&quot;, &quot;mks&quot;, &quot;mkv&quot;</span>
+    <span class="tok-kw">assert</span> mkv.len() == <span class="tok-num">3u64</span>
+}</code></pre></div>
+<h2 id="doc-parity-matrix-vs-mime-guess-205">Parity Matrix vs <code>mime_guess 2.0.5</code><a class="heading-anchor" href="#doc-parity-matrix-vs-mime-guess-205" aria-label="Link to section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Feature / API</th><th><code>mime_guess 2.0.5</code> (Rust)</th><th><code>mime_guess 0.1.0</code> (Blood)</th><th>Notes</th></tr></thead><tbody><tr><td>Extension → MIME database</td><td>1,408 exts / 954 MIMEs / 1,417 refs</td><td><strong>1,408 / 954 / 1,417</strong></td><td>100% bit-identical digest verified</td></tr><tr><td><code>from_ext</code> (ASCII case-insensitive)</td><td><code>O(log N)</code> binary search</td><td><strong>O(1) static hash (1.21 avg probes)</strong></td><td>Zero heap allocations</td></tr><tr><td><code>from_path</code> (<code>Path::extension()</code> rules)</td><td>OS-native separator</td><td><strong>Both <code>/</code> and <code>\</code></strong></td><td>Dotfiles, trailing <code>/</code>, <code>/.</code>, <code>..</code>, UTF-8</td></tr><tr><td><code>MimeGuess</code> (<code>first_raw</code>, <code>first_or_*</code>, <code>count</code>, <code>is_empty</code>, <code>iter_raw</code>)</td><td><code>Copy</code> slice wrapper</td><td><strong>2-byte <code>Copy</code> handle + <code>IterRaw</code></strong></td><td>Forward &amp; reverse (<code>next_back</code>)</td></tr><tr><td><code>get_extensions(top, sub)</code> / <code>get_mime_extensions(top, sub)</code></td><td><code>rev-mappings</code> binary search</td><td><strong>O(1) top dispatch + hash (1.34 avg probes)</strong></td><td>Exact <code>build.rs</code> ordering</td></tr><tr><td><code>get_mime_extensions_str(s)</code></td><td>Trim, strip <code>;...</code>, split <code>/</code></td><td><strong>100% parity (zero-alloc)</strong></td><td>Supports <code>type/*</code> and <code>*/*</code> wildcards</td></tr><tr><td><code>Mime</code> parsed struct (<code>mime</code> crate)</td><td><code>first() -&gt; Option&lt;Mime&gt;</code></td><td>Raw <code>view str</code> (<code>first_raw</code>)</td><td>Zero external deps; pair with <code>mediatype</code> if structured parsing is needed</td></tr></tbody></table></div>
+<h2 id="doc-limitations">Limitations<a class="heading-anchor" href="#doc-limitations" aria-label="Link to section">#</a></h2>
+<ul><li>Returns raw media-type <code>view str</code> strings rather than a separate parsed <code>Mime</code> struct (keep zero external dependencies; callers needing RFC 6838 structured parameter parsing can pass the returned string to a media-type parser).</li><li><code>get_mime_extensions_str</code> trims ASCII whitespace (<code>&#x27; &#x27;</code>, <code>&#x27;\t&#x27;</code>, <code>&#x27;\n&#x27;</code>, <code>&#x27;\r&#x27;</code>, <code>&#x27;\x0B&#x27;</code>, <code>&#x27;\x0C&#x27;</code>) rather than full Unicode whitespace.</li><li>As with upstream <code>mime_guess</code>, guessing inspects only the filename extension and performs no filesystem I/O or file-content sniffing.</li></ul>
+<h2 id="doc-benchmarks-blood-v0026-pkg-v010-vs-rust-1101">Benchmarks (Blood <code>v0.0.26</code> / pkg <code>v0.1.0</code> vs Rust <code>1.101</code>)<a class="heading-anchor" href="#doc-benchmarks-blood-v0026-pkg-v010-vs-rust-1101" aria-label="Link to section">#</a></h2>
+<p>Measured on Linux x86_64 (AMD Ryzen 9 9950X3D, Ubuntu 24.04 Docker, Clang 18.1.3, LLD/<code>wasm-ld</code> 18.1.3, <code>rustc 1.101.0</code>, Node.js v22.24.0 V8, <code>wasm-opt</code> 108, <code>gzip -9 -n</code>) against <code>mime_guess</code> 2.0.5 using identical fixtures, identical FNV-1a 64-bit output checksums (<code>1687176158498818213</code>), ABBA interleaving, and <code>5×</code> liveness gates. Full harness and all 330 libraries: <a href="../benchmarks/"><code>Blood-Libs/benchmarks</code></a>.</p>
+<p><strong>Workload:</strong> 309-mime-guess Benchmark Workload (Forward Path/Extension + Reverse MIME Lookups)</p>
+<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="num">Blood <code>v0.0.26</code> (<code>0 unsafe</code>)</th><th class="num">Rust <code>1.101</code> (<code>lto=fat</code>)</th><th>Comparison</th></tr></thead><tbody><tr><td><strong>Native x86_64 speed</strong> (median, 15 ABBA)</td><td class="num">0.418 ms/call</td><td class="num">0.970 ms/call</td><td><strong>Blood 2.32× faster</strong></td></tr><tr><td><strong>Native Peak RSS</strong> (<code>/usr/bin/time -v</code>)</td><td class="num">1916 KiB</td><td class="num">2428 KiB</td><td>-21%</td></tr><tr><td><strong>Native ELF binary</strong> (stripped release)</td><td class="num">237.8 KiB</td><td class="num">615.3 KiB</td><td>-61%</td></tr><tr><td><strong>Release build time</strong> (cold)</td><td class="num">1.4s</td><td class="num">2.3s</td><td>1.6× faster Blood build</td></tr><tr><td><strong>WASM32 speed</strong> (Node V8, 0 host imports)</td><td class="num">0.541 ms/call</td><td class="num">1.260 ms/call</td><td><strong>Blood 2.33× faster</strong></td></tr><tr><td><strong>WASM32 <code>speed</code> size</strong> (raw / <code>gzip -9 -n</code>)</td><td class="num">88.4 KiB / <strong>34.4 KiB</strong></td><td class="num">144.2 KiB / 53.8 KiB</td><td>-36% gzip</td></tr><tr><td><strong>WASM32 <code>size + wasm-opt -Oz</code></strong> (raw / gz)</td><td class="num">84.3 KiB / <strong>33.6 KiB</strong></td><td class="num">136.0 KiB / 52.6 KiB</td><td>-36% gzip</td></tr><tr><td><strong>Native LLVM test suite</strong> (<code>--engine native</code>)</td><td class="num"><code>ok listed=0 picked=15 executed=15 passed=15 failed=0 skipped=0 refused=0</code> (0.85s)</td><td class="num">—</td><td>0 failed, 0 refused</td></tr></tbody></table></div>
+<blockquote><p><strong>Honest note:</strong> <strong>Blood is 2.32× faster natively</strong> (<code>0.418 ms</code> vs <code>0.970 ms</code>) and <strong>Blood is 2.33× faster in WASM32</strong> (-36% <code>Oz</code> gz), with <code>0 unsafe</code>, <code>caps: []</code>, -61% native ELF, and -21% Peak RSS.</p></blockquote>
+<h2 id="doc-license-credits">License &amp; Credits<a class="heading-anchor" href="#doc-license-credits" aria-label="Link to section">#</a></h2>
+<p>Licensed under the <a href="https://github.com/Blood-Libs/mime-guess/blob/main/LICENSE" rel="noopener">MIT License</a>. Database and semantics derived from <a href="https://github.com/abonander/mime_guess" rel="noopener"><code>abonander/mime_guess</code></a> (<code>v2.0.5</code>, Copyright © 2015 Austin Bonander). See <a href="https://github.com/Blood-Libs/mime-guess/blob/main/NOTICE.md" rel="noopener">NOTICE.md</a> for full attribution details.</p></div>
+      </section>
+
+      
+    <section class="section" id="api">
+      <h2>API &amp; Modules</h2>
+      <p class="section-lead">8 Blood files, 4,432 LOC, 13 public functions, and 10 public types/constants extracted directly from <span class="mono">main</span>.</p>
+      
+      <div class="toolbar">
+        <div class="field field-search">
+          <label for="mod-search">Filter modules and symbols</label>
+          <input id="mod-search" class="input" type="search" placeholder="Search file path, pub fn, struct, enum..." autocomplete="off">
+        </div>
+      </div>
+      <div class="results-bar">
+        <span id="mod-count">Showing 7 of 7 files</span>
+      </div>
+      <div class="module-list" id="mod-list">
+        <details class="module-row" data-search="ext_data.blood  "><summary><span class="mod-file">ext_data.blood</span><span class="mod-meta mod-hide-sm">1573 LOC</span><span class="mod-meta mod-hide-sm">0 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Internal or re-export module. Inspect full source on GitHub.</p><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/mime-guess/blob/main/ext_data.blood" rel="noopener">View ext_data.blood on GitHub</a></p></div></details><details class="module-row" data-search="lookup.blood pub fn extract_extension_bytes(path: [u8]) -&gt; option&lt;[u8]&gt; from pub fn extract_extension(path: str) -&gt; option&lt;view str&gt; from pub fn from_ext_bytes(ext: [u8]) -&gt; mimeguess pub fn from_ext(ext: str) -&gt; mimeguess pub fn from_path_bytes(path: [u8]) -&gt; mimeguess pub fn from_path(path: str) -&gt; mimeguess pub fn get_extensions_bytes(toplevel: [u8], sublevel: [u8]) -&gt; option&lt;extensions&gt; pub fn get_extensions(toplevel: str, sublevel: str) -&gt; option&lt;extensions&gt; pub fn get_mime_extensions(top: str, sub: str) -&gt; option&lt;extensions&gt; pub fn get_mime_extensions_bytes(mime_bytes: [u8]) -&gt; option&lt;extensions&gt; pub fn get_mime_extensions_str(mime_str: str) -&gt; option&lt;extensions&gt; pub fn extension_at(idx: u64) -&gt; option&lt;view str&gt; pub fn mime_at(idx: u64) -&gt; option&lt;view str&gt; "><summary><span class="mod-file">lookup.blood</span><span class="mod-meta mod-hide-sm">299 LOC</span><span class="mod-meta mod-hide-sm">0 types</span><span class="mod-meta">13 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public functions</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> extract_extension_bytes(path: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">Option</span>&lt;[<span class="tok-type">u8</span>]&gt; from</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> extract_extension(path: <span class="tok-type">str</span>) -&gt; <span class="tok-type">Option</span>&lt;view <span class="tok-type">str</span>&gt; from</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> from_ext_bytes(ext: [<span class="tok-type">u8</span>]) -&gt; MimeGuess</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> from_ext(ext: <span class="tok-type">str</span>) -&gt; MimeGuess</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> from_path_bytes(path: [<span class="tok-type">u8</span>]) -&gt; MimeGuess</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> from_path(path: <span class="tok-type">str</span>) -&gt; MimeGuess</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> get_extensions_bytes(toplevel: [<span class="tok-type">u8</span>], sublevel: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">Option</span>&lt;Extensions&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> get_extensions(toplevel: <span class="tok-type">str</span>, sublevel: <span class="tok-type">str</span>) -&gt; <span class="tok-type">Option</span>&lt;Extensions&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> get_mime_extensions(top: <span class="tok-type">str</span>, sub: <span class="tok-type">str</span>) -&gt; <span class="tok-type">Option</span>&lt;Extensions&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> get_mime_extensions_bytes(mime_bytes: [<span class="tok-type">u8</span>]) -&gt; <span class="tok-type">Option</span>&lt;Extensions&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> get_mime_extensions_str(mime_str: <span class="tok-type">str</span>) -&gt; <span class="tok-type">Option</span>&lt;Extensions&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> extension_at(idx: <span class="tok-type">u64</span>) -&gt; <span class="tok-type">Option</span>&lt;view <span class="tok-type">str</span>&gt;</li><li><span class="tok-kw">pub</span> <span class="tok-kw">fn</span> mime_at(idx: <span class="tok-type">u64</span>) -&gt; <span class="tok-type">Option</span>&lt;view <span class="tok-type">str</span>&gt;</li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/mime-guess/blob/main/lookup.blood" rel="noopener">View lookup.blood on GitHub</a></p></div></details><details class="module-row" data-search="mime_data.blood  "><summary><span class="mod-file">mime_data.blood</span><span class="mod-meta mod-hide-sm">1070 LOC</span><span class="mod-meta mod-hide-sm">0 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Internal or re-export module. Inspect full source on GitHub.</p><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/mime-guess/blob/main/mime_data.blood" rel="noopener">View mime_data.blood on GitHub</a></p></div></details><details class="module-row" data-search="tables.blood  pub const extension_count pub const mime_type_count pub const total_mime_mappings pub const top_level_count"><summary><span class="mod-file">tables.blood</span><span class="mod-meta mod-hide-sm">281 LOC</span><span class="mod-meta mod-hide-sm">4 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public types & constants</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> EXTENSION_COUNT</li><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> MIME_TYPE_COUNT</li><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> TOTAL_MIME_MAPPINGS</li><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> TOP_LEVEL_COUNT</li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/mime-guess/blob/main/tables.blood" rel="noopener">View tables.blood on GitHub</a></p></div></details><details class="module-row" data-search="types.blood  pub const application_octet_stream pub const text_plain pub struct mimeguess pub struct iterraw pub struct extensions pub struct extensionsiter"><summary><span class="mod-file">types.blood</span><span class="mod-meta mod-hide-sm">439 LOC</span><span class="mod-meta mod-hide-sm">6 types</span><span class="mod-meta">0 pub fn</span></summary><div class="mod-body"><p class="mod-group-label">Public types & constants</p><ul class="mod-sig-list"><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> APPLICATION_OCTET_STREAM</li><li><span class="tok-kw">pub</span> <span class="tok-kw">const</span> TEXT_PLAIN</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> MimeGuess</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> IterRaw</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> Extensions</li><li><span class="tok-kw">pub</span> <span class="tok-kw">struct</span> ExtensionsIter</li></ul><p style="margin:0.75rem 0 0;font-size:0.8125rem;"><a href="https://github.com/Blood-Libs/mime-guess/blob/main/types.blood" rel="noopener">View types.blood on GitHub</a></p></div></details><details class="module-row" data-search="budget_property_tests.blood test suite"><summary><span class="mod-file">budget_property_tests.blood</span><span class="mod-meta mod-hide-sm">287 LOC</span><span class="mod-meta mod-hide-sm">Test suite</span><span class="mod-meta">0 tests</span></summary><div class="mod-body"><p style="margin:0;font-size:0.8125rem;">Verification test file. <a href="https://github.com/Blood-Libs/mime-guess/blob/main/budget_property_tests.blood" rel="noopener">View budget_property_tests.blood on GitHub</a></p></div></details><details class="module-row" data-search="mime_guess_tests.blood test suite"><summary><span class="mod-file">mime_guess_tests.blood</span><span class="mod-meta mod-hide-sm">483 LOC</span><span class="mod-meta mod-hide-sm">Test suite</span><span class="mod-meta">0 tests</span></summary><div class="mod-body"><p style="margin:0;font-size:0.8125rem;">Verification test file. <a href="https://github.com/Blood-Libs/mime-guess/blob/main/mime_guess_tests.blood" rel="noopener">View mime_guess_tests.blood on GitHub</a></p></div></details>
+      </div>
+    </section>
+
+      
+        <section class="section" id="changelog">
+          <h2>Changelog</h2>
+          <div class="prose"><p>All notable changes to <code>mime_guess</code> (<code>Blood-Libs/mime-guess</code>) are documented here.</p>
+<h2 id="chg-010---2026-12-31">[0.1.0] - 2026-12-31<a class="heading-anchor" href="#chg-010---2026-12-31" aria-label="Link to section">#</a></h2>
+<h3 id="chg-added">Added<a class="heading-anchor" href="#chg-added" aria-label="Link to section">#</a></h3>
+<ul><li><strong>Complete <code>mime_guess 2.0.5</code> Database (<code>ext_data.blood</code>, <code>mime_data.blood</code>, <code>tables.blood</code>):</strong></li><li>All <code>1,408</code> lowercase ASCII extensions, <code>954</code> unique exact-case MIME strings, and <code>1,417</code> forward/reverse mappings across all <code>12</code> top-level MIME types.</li><li>O(1) static open-addressing hash tables (<code>4,096</code>-slot <code>EXT_HT</code>, avg <code>1.21</code> probes; <code>2,048</code>-slot <code>REV_HT</code>, avg <code>1.34</code> probes) and O(1) top-level type dispatch with zero runtime initialization and zero heap allocations.</li><li><strong>Forward Lookup &amp; Core Types (<code>types.blood</code>, <code>lookup.blood</code>):</strong></li><li>2-byte <code>@derive(Copy, Eq, Hash)</code> <code>MimeGuess</code> (<code>empty</code>, <code>from_ext</code>, <code>from_ext_bytes</code>, <code>from_path</code>, <code>from_path_bytes</code>, <code>is_empty</code>, <code>len</code>, <code>count</code>, <code>get</code>, <code>first_raw</code>, <code>first_or_octet_stream</code>, <code>first_or_text_plain</code>, <code>first_or</code>, <code>iter_raw</code>, <code>Show</code>).</li><li>Double-ended exact-size zero-allocation <code>IterRaw</code> (<code>next</code>, <code>next_back</code>, <code>len</code>, <code>is_empty</code>).</li><li><code>extract_extension</code> / <code>extract_extension_bytes</code> matching Rust <code>Path::extension()</code> semantics across <code>/</code> and <code>\</code> separators (dotfiles, trailing slashes, <code>/.</code>, <code>..</code>, multi-dot names, and UTF-8 paths).</li><li><strong>Reverse Mapping API (<code>lookup.blood</code>, <code>types.blood</code>):</strong></li><li><code>get_extensions</code> / <code>get_extensions_bytes</code>, <code>get_mime_extensions</code>, and <code>get_mime_extensions_str</code> / <code>get_mime_extensions_bytes</code> supporting exact <code>type/subtype</code>, <code>type/*</code>, and <code>*/*</code> wildcards and <code>;...</code> parameter stripping in exact <code>mime_guess 2.0.5</code> <code>build.rs</code> ordering.</li><li>Zero-allocation <code>Extensions</code> slice handle (<code>len</code>, <code>is_empty</code>, <code>get</code>, <code>first</code>, <code>iter</code>, <code>contains</code>, <code>to_vec</code>, <code>Eq</code>, <code>Hash</code>, <code>Show</code>) and double-ended <code>ExtensionsIter</code>.</li><li>Database introspection helpers <code>extension_at</code> and <code>mime_at</code>.</li><li><strong>Verification Suite (<code>mime_guess_tests.blood</code>, <code>budget_property_tests.blood</code>):</strong></li><li>15 VM tests including exhaustive full-database FNV-1a digest verification across all 1,408 extensions, all 1,417 forward/reverse mappings, all 12 <code>top/*</code> wildcards, and all 954 exact subtypes, plus 3 <code>@budget(max_heap_allocs: 0)</code> zero-allocation proofs and 3 <code>std.Tape</code> property &amp; zero-trap fuzz suites.</li></ul></div>
+        </section>
+
+      <section class="section" id="related">
+        <h2>Related Packages</h2>
+        <p class="section-lead">Category: Web, HTTP &amp; Email. Topics: blood, blood-lang, file-extension, media-type, mime, mime-types, wasm32, zero-alloc, zero-unsafe.</p>
+        <div class="related-grid"><a class="pkg-card" href="../mediatype/"><div class="pkg-card-top"><span class="pkg-name">mediatype</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">RFC 6838 / RFC 9110 MIME Media Type parser, canonicalizer, structured +suffix &amp; Accept-header toolkit: 24B Copy view, SIMD nibble LUT, @budget(max_heap_allocs: 0) &amp; mediatype 0.23.0 parity</p></a><a class="pkg-card" href="../mail-parser/"><div class="pkg-card-top"><span class="pkg-name">mail-parser</span><span class="pkg-ver">v0.2.4</span></div><p class="pkg-desc">Fault-tolerant RFC 5322 / MIME / Multipart email parser</p></a><a class="pkg-card" href="../magic-infer/"><div class="pkg-card-top"><span class="pkg-name">magic-infer</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">Magic-byte file-type &amp; MIME detector for 98 binary formats: O(1) first-byte tiered dispatch, ISOBMFF/EBML/OOXML/ODF/MS-CFB v3-v4 parsers &amp; zero-alloc Infer registry</p></a><a class="pkg-card" href="../data-url/"><div class="pkg-card-top"><span class="pkg-name">data-url</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">WHATWG Fetch data: URL &amp; forgiving-base64 parser: SIMD AVX2/WASM128 Muła-Lemire base64, 1-pass percent+strip decode, full WPT parity, @budget(max_heap_allocs: 0) &amp; 100% data-url 0.3.2 parity</p></a><a class="pkg-card" href="../content-disposition/"><div class="pkg-card-top"><span class="pkg-name">content-disposition</span><span class="pkg-ver">v0.1.0</span></div><p class="pkg-desc">HTTP Content-Disposition parser, RFC 6266/5987/8187/2231 decoder, path-traversal filename sanitizer &amp; formatter: @budget(max_heap_allocs: 0) &amp; content_disposition 0.4.0 parity</p></a><a class="pkg-card" href="../web-feeds/"><div class="pkg-card-top"><span class="pkg-name">web-feeds</span><span class="pkg-ver">v0.2.0</span></div><p class="pkg-desc">RSS/Atom/JSON Feed parser, RFC 9309 robots.txt, and Sitemap XML kit</p></a></div>
+        <nav class="pager" aria-label="Adjacent packages"><a href="../shellexpand/"><span class="pager-dir">Previous package</span><span class="pager-name">shellexpand</span></a><a class="next" href="../urlpattern/"><span class="pager-dir">Next package</span><span class="pager-name">urlpattern</span></a></nav>
+      </section>
+    </div>
+    
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Blood-Libs</strong>: pure Blood (<span class="mono">caps: []</span>, 0 unsafe, freestanding <span class="mono">wasm32-unknown-unknown</span>) libraries.
+        <br>Updated 2027-01-01. Package license: MIT.
+      </div>
+      <div class="footer-links">
+        <a href="../">Catalog</a>
+        <a href="../benchmarks/" >Benchmarks</a>
+        <a href="./llms.txt">llms.txt</a>
+        <a href="https://github.com/Blood-Libs" rel="noopener">GitHub Org</a>
+      </div>
+    </div>
+  </footer>
+  <script src="./app.js" defer></script>
+</body>
+</html>
